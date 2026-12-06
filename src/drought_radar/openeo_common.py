@@ -59,8 +59,8 @@ def run_point_job(cube, gdf: gpd.GeoDataFrame, bands: list[str], title: str,
         d.mkdir(parents=True)
         (d / "point_ids.txt.pending").write_text(ids)
         ts = cube.aggregate_spatial(geometries=to_feature_collection(part, buffer_m), reducer=reducer)
-        job = ts.create_job(title=f"{title} [{k + 1}/{len(chunks)}]", out_format="CSV")
-        job.start()
+        job = retry(ts.create_job, title=f"{title} [{k + 1}/{len(chunks)}]", out_format="CSV")
+        retry(job.start)
         print(f"Job {job.job_id} gestartet: Paket {k + 1}/{len(chunks)} ({len(part)} Punkte)", flush=True)
         jobs.append((part, d, job))
 
@@ -69,9 +69,9 @@ def run_point_job(cube, gdf: gpd.GeoDataFrame, bands: list[str], title: str,
         if job is not None:
             _wait(job)
             d.mkdir(parents=True, exist_ok=True)
-            job.get_results().download_files(d)
+            retry(lambda: job.get_results().download_files(d))
             (d / "point_ids.txt.pending").rename(d / "point_ids.txt")
-            credits += float(job.describe().get("costs") or 0)
+            credits += float(retry(job.describe).get("costs") or 0)
         csvs = sorted(d.glob("*.csv"))
         if not csvs:
             raise RuntimeError(f"Keine CSV in {d}")
@@ -82,11 +82,29 @@ def run_point_job(cube, gdf: gpd.GeoDataFrame, bands: list[str], title: str,
     return pd.concat(frames, ignore_index=True)
 
 
-def _wait(job, poll: int = 30):
+def retry(fn, *args, tries: int = 8, **kw):
+    """openEO-Aufruf mit Backoff bei 429 (Rate-Limit) und 5xx (Server)."""
+    import time
+
+    from openeo.rest import OpenEoApiPlainError
+
+    for k in range(tries):
+        try:
+            return fn(*args, **kw)
+        except OpenEoApiPlainError as e:  # OpenEoApiError ist Unterklasse
+            code = getattr(e, "http_status_code", None)
+            if code not in (429, 500, 502, 503, 504) or k == tries - 1:
+                raise
+            wait = min(300, 15 * 2 ** k)
+            print(f"openEO {code}, neuer Versuch in {wait}s ...", flush=True)
+            time.sleep(wait)
+
+
+def _wait(job, poll: int = 60):
     import time
 
     while True:
-        st = job.status()
+        st = retry(job.status)
         if st == "finished":
             return
         if st in ("error", "canceled"):
