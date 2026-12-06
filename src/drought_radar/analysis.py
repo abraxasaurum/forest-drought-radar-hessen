@@ -195,6 +195,10 @@ def summarize_detections(d: pd.DataFrame) -> pd.DataFrame:
             "leaf": leaf, "variable": LABELS.get(v, v),
             "detection_rate_damaged": dm.notna().mean(),
             "false_alarm_rate_stable": st.notna().mean(),
+            # Frühwarnung: Erkennung >= 3 Monate vor dem (Pseudo-)Schadmonat
+            "early_hit_rate": (dm <= -3).mean(),
+            "early_false_alarm": (st <= -3).mean(),
+            "early_skill": (dm <= -3).mean() - (st <= -3).mean(),
             "median_month_rel_to_loss": dm.median(),
             "iqr_low": dm.quantile(0.25), "iqr_high": dm.quantile(0.75),
             "n_damaged": len(dm),

@@ -56,6 +56,13 @@ def run_point_jobs(tasks, gdf: gpd.GeoDataFrame, bands: list[str], buffer_m: flo
 
     chunks = [gdf.iloc[i:i + chunk_size] for i in range(0, len(gdf), chunk_size)]
     plan = []  # (task_idx, part, dir, job|None)
+    # Bereits abgeschickte Jobs (z. B. vor einem Neustart des Rechners) wiederverwenden,
+    # statt sie erneut zu rechnen: Titel -> jüngster nicht fehlgeschlagener Job.
+    con = tasks[0][0].connection
+    existing = {}
+    for j in retry(con.list_jobs):
+        if j.get("status") in ("finished", "running", "queued", "created") and j.get("title"):
+            existing.setdefault(j["title"], j["id"])  # list_jobs ist neueste zuerst
     for t, (cube, title, out_dir) in enumerate(tasks):
         for k, part in enumerate(chunks):
             d = out_dir / f"part{k:02d}"
@@ -68,6 +75,12 @@ def run_point_jobs(tasks, gdf: gpd.GeoDataFrame, bands: list[str], buffer_m: flo
                 shutil.rmtree(d)  # veralteter/abgebrochener Cache
             d.mkdir(parents=True)
             (d / "point_ids.txt.pending").write_text(ids)
+            jt = f"{title} [{k + 1}/{len(chunks)}]"
+            if jt in existing:
+                job = con.job(existing[jt])
+                print(f"übernehme vorhandenen Job {job.job_id}: {jt}", flush=True)
+                plan.append((t, part, d, job))
+                continue
             ts = cube.aggregate_spatial(geometries=to_feature_collection(part, buffer_m), reducer=reducer)
             job = retry(ts.create_job, title=f"{title} [{k + 1}/{len(chunks)}]", out_format="CSV",
                         job_options=job_options)
