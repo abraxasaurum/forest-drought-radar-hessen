@@ -1,0 +1,25 @@
+name: drought-radar
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - openeo
+  - cdsapi
+  - xarray
+  - netcdf4
+  - rioxarray
+  - rasterio
+  - geopandas
+  - shapely
+  - pyproj
+  - dask
+  - pandas
+  - numpy
+  - scipy
+  - matplotlib
+  - folium
+  - jupyterlab
+  - python-dotenv
+  - pyyaml
+  - requests
+  - pip

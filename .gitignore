@@ -1,0 +1,23 @@
+# Daten & Ergebnisse (groß, reproduzierbar)
+data/raw/*
+data/interim/*
+data/processed/*
+outputs/**/*
+!**/.gitkeep
+*.tif
+*.nc
+*.zarr/
+
+# Secrets
+.env
+.cdsapirc
+*.netrc
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Build
+*.egg-info/
+logs_*.txt
