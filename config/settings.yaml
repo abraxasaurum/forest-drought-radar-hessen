@@ -33,8 +33,9 @@ phase1:
   sentinel1:
     collection: SENTINEL1_GRD
     start: "2016-01-01"
-    end: "2023-12-31"
-    orbit_direction: ASCENDING  # ~17:30 Ortszeit; eine Geometrie, keine Mischung
+    end: "2022-06-30"           # letzter Schaden 12/2021 + 6 Monate Epochenfenster
+    orbit_direction: ASCENDING  # ~17:10 Ortszeit (abends, kein Morgentau)
+    relative_orbit: 15          # eine Bahn: deckt 97,5 % der Punkte, konstanter Einfallswinkel
     coefficient: sigma0-ellipsoid
     baseline_years: [2016, 2017]
   sentinel2:

@@ -34,52 +34,69 @@ def to_feature_collection(gdf: gpd.GeoDataFrame, buffer_m: float = 0) -> dict:
     return json.loads(g.to_json(drop_id=True))
 
 
-def run_point_job(cube, gdf: gpd.GeoDataFrame, bands: list[str], title: str,
-                  out_dir: Path, buffer_m: float = 0, reducer: str = "mean",
-                  chunk_size: int = 1000) -> pd.DataFrame:
-    """aggregate_spatial an Punkten -> Batch-Jobs (parallel, je chunk_size Punkte)
-    -> CSV -> Long-Format-DataFrame mit Spalten point_id, [date], <bands...>.
+def run_point_job(cube, gdf, bands, title, out_dir, **kw) -> pd.DataFrame:
+    """Ein Datenwürfel -> Punkt-Zeitreihen (siehe run_point_jobs)."""
+    return run_point_jobs([(cube, title, out_dir)], gdf, bands, **kw)[0]
+
+
+def run_point_jobs(tasks, gdf: gpd.GeoDataFrame, bands: list[str], buffer_m: float = 0,
+                   reducer: str = "mean", chunk_size: int = 1000,
+                   job_options: dict | None = None) -> list[pd.DataFrame]:
+    """Mehrere Würfel (z. B. je Jahr) x Punkt-Pakete: erst ALLE Batch-Jobs
+    abschicken, dann einsammeln -> parallele Abarbeitung auf dem Server.
+
+    tasks: Liste von (cube, title, out_dir). Rückgabe: je Task ein DataFrame
+    mit point_id, [date], <bands...>.
 
     Batch statt execute(): nur die CSV enthält einen verlässlichen feature_index;
     synchrone Ergebnisse kommen in unbestimmter Reihenfolge zurück.
-    Bereits heruntergeladene Pakete werden wiederverwendet (Neustart möglich).
+    Fertig heruntergeladene Pakete werden wiederverwendet (Neustart möglich).
     """
-    chunks = [gdf.iloc[i:i + chunk_size] for i in range(0, len(gdf), chunk_size)]
-    jobs = []
-    for k, part in enumerate(chunks):
-        d = out_dir / f"part{k:02d}"
-        ids = "\n".join(part["point_id"])
-        if list(d.glob("*.csv")) and (d / "point_ids.txt").exists() \
-                and (d / "point_ids.txt").read_text() == ids:
-            jobs.append((part, d, None))  # Cache passt exakt zu diesen Punkten
-            continue
-        if d.exists():
-            import shutil
-            shutil.rmtree(d)  # veralteter Cache
-        d.mkdir(parents=True)
-        (d / "point_ids.txt.pending").write_text(ids)
-        ts = cube.aggregate_spatial(geometries=to_feature_collection(part, buffer_m), reducer=reducer)
-        job = retry(ts.create_job, title=f"{title} [{k + 1}/{len(chunks)}]", out_format="CSV")
-        retry(job.start)
-        print(f"Job {job.job_id} gestartet: Paket {k + 1}/{len(chunks)} ({len(part)} Punkte)", flush=True)
-        jobs.append((part, d, job))
+    import shutil
 
-    frames, credits = [], 0.0
-    for part, d, job in jobs:
+    chunks = [gdf.iloc[i:i + chunk_size] for i in range(0, len(gdf), chunk_size)]
+    plan = []  # (task_idx, part, dir, job|None)
+    for t, (cube, title, out_dir) in enumerate(tasks):
+        for k, part in enumerate(chunks):
+            d = out_dir / f"part{k:02d}"
+            ids = "\n".join(part["point_id"])
+            if list(d.glob("*.csv")) and (d / "point_ids.txt").exists() \
+                    and (d / "point_ids.txt").read_text() == ids:
+                plan.append((t, part, d, None))  # Cache passt exakt
+                continue
+            if d.exists():
+                shutil.rmtree(d)  # veralteter/abgebrochener Cache
+            d.mkdir(parents=True)
+            (d / "point_ids.txt.pending").write_text(ids)
+            ts = cube.aggregate_spatial(geometries=to_feature_collection(part, buffer_m), reducer=reducer)
+            job = retry(ts.create_job, title=f"{title} [{k + 1}/{len(chunks)}]", out_format="CSV",
+                        job_options=job_options)
+            retry(job.start)
+            print(f"gestartet {job.job_id}: {title} [{k + 1}/{len(chunks)}]", flush=True)
+            plan.append((t, part, d, job))
+
+    frames = [[] for _ in tasks]
+    credits, failed = 0.0, []
+    for t, part, d, job in plan:
         if job is not None:
-            _wait(job)
-            d.mkdir(parents=True, exist_ok=True)
+            try:
+                _wait(job)
+            except RuntimeError as e:
+                print(f"FEHLER {e}", flush=True)
+                failed.append(str(d))
+                continue
             retry(lambda: job.get_results().download_files(d))
             (d / "point_ids.txt.pending").rename(d / "point_ids.txt")
             credits += float(retry(job.describe).get("costs") or 0)
-        csvs = sorted(d.glob("*.csv"))
-        if not csvs:
-            raise RuntimeError(f"Keine CSV in {d}")
-        df = _normalize(pd.concat([pd.read_csv(f) for f in csvs], ignore_index=True), bands)
+            print(f"fertig {job.job_id} -> {d.parent.name}/{d.name}", flush=True)
+        df = _normalize(pd.concat([pd.read_csv(f) for f in sorted(d.glob("*.csv"))],
+                                  ignore_index=True), bands)
         df["point_id"] = part["point_id"].to_numpy()[df.pop("feature_index").astype(int)]
-        frames.append(df)
-    print(f"Fertig: {len(jobs)} Paket(e), {credits:.0f} Credits", flush=True)
-    return pd.concat(frames, ignore_index=True)
+        frames[t].append(df)
+    print(f"Fertig: {len(plan)} Paket(e), {credits:.0f} Credits", flush=True)
+    if failed:
+        raise RuntimeError(f"{len(failed)} Paket(e) fehlgeschlagen (Neustart holt nur diese nach): {failed}")
+    return [pd.concat(fr, ignore_index=True) for fr in frames]
 
 
 def retry(fn, *args, tries: int = 8, **kw):

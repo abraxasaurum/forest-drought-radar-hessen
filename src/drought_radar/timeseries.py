@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .config import PROCESSED, load_settings
-from .openeo_common import bbox_of, connect, run_point_job
+from .openeo_common import bbox_of, connect, run_point_jobs
 from .points import load_points
 
 SCL_INVALID = [0, 1, 3, 8, 9, 10, 11]  # NoData, defekt, Schatten, Wolken, Cirrus, Schnee
@@ -27,7 +27,10 @@ def s1_cube(con, bbox, start, end, cfg):
     s1 = con.load_collection(
         cfg["collection"], spatial_extent=bbox, temporal_extent=[start, end],
         bands=["VV", "VH"],
-        properties={"sat:orbit_state": lambda od: od == cfg["orbit_direction"]},
+        properties={
+            "sat:orbit_state": lambda od: od == cfg["orbit_direction"],
+            "sat:relative_orbit": lambda ro: ro == cfg["relative_orbit"],
+        },
     )
     s1 = s1.sar_backscatter(coefficient=cfg["coefficient"])
     return s1.aggregate_temporal_period(period="month", reducer="mean")
@@ -66,14 +69,21 @@ def run(sensor: str, limit: int | None, start: str | None, end: str | None):
     pts = load_points(limit)
     con = connect()
     bbox = bbox_of(pts)
-    if sensor == "s1":
-        cube, bands = s1_cube(con, bbox, start, end, sc), ["VV", "VH"]
-    else:
-        cube, bands = s2_cube(con, bbox, start, end, sc), ["NDVI", "NDMI"]
-    tag = f"{sensor}_{start[:7]}_{end[:7]}" + (f"_n{len(pts)}" if limit else "")
-    df = run_point_job(cube, pts, bands, title=f"drought-radar {tag}",
-                       out_dir=PROCESSED / "openeo_raw" / tag,
-                       buffer_m=cfg["sampling"]["buffer_m"])
+    bands = ["VV", "VH"] if sensor == "s1" else ["NDVI", "NDMI"]
+    # Jahresweise Jobs: ein Job über 7–8 Jahre lief serverseitig in OutOfMemory
+    years = range(int(start[:4]), int(end[:4]) + 1)
+    tasks = []
+    for y in years:
+        y0 = max(start, f"{y}-01-01")
+        y1 = min(end, f"{y}-12-31")
+        cube = s1_cube(con, bbox, y0, y1, sc) if sensor == "s1" else s2_cube(con, bbox, y0, y1, sc)
+        tag = f"{sensor}_{y0[:7]}_{y1[:7]}" + (f"_n{len(pts)}" if limit else "")
+        tasks.append((cube, f"drought-radar {tag}", PROCESSED / "openeo_raw" / tag))
+    frames = run_point_jobs(
+        tasks, pts, bands, buffer_m=cfg["sampling"]["buffer_m"], chunk_size=900,
+        job_options={"executor-memory": "3G", "executor-memoryOverhead": "3G"},
+    )
+    df = pd.concat(frames, ignore_index=True)
     if sensor == "s1":
         df = postprocess_s1(df)
     out = PROCESSED / (f"ts_{sensor}.parquet" if not limit else f"ts_{sensor}_test.parquet")
