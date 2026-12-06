@@ -44,10 +44,18 @@ ONE_SIDED = {"NDMI", "NDVI"}  # optisch: nur Abfall zählt
 def load_panel(test: bool = False) -> tuple[pd.DataFrame, gpd.GeoDataFrame]:
     sfx = "_test" if test else ""
     pts = load_points()
-    s1 = pd.read_parquet(PROCESSED / f"ts_s1{sfx}.parquet")
     s2 = pd.read_parquet(PROCESSED / f"ts_s2{sfx}.parquet")
+    f1 = PROCESSED / f"ts_s1{sfx}.parquet"
+    if f1.exists():
+        s1 = pd.read_parquet(f1)
+    else:  # Vorab-Auswertung nur optisch
+        print("Hinweis: keine Sentinel-1-Daten – nur optische Auswertung")
+        s1 = pd.DataFrame({"point_id": s2["point_id"], "date": s2["date"], **{v: np.nan for v in RADAR}})
     for d in (s1, s2):
         d["date"] = pd.to_datetime(d["date"]).dt.to_period("M").dt.to_timestamp()
+    # Rechenartefakte (Nenner ~0 an Datenlücken): Indizes außerhalb [-1, 1] verwerfen (~0,08 %)
+    for v in OPTICAL:
+        s2.loc[s2[v].abs() > 1, v] = np.nan
     s1 = s1.groupby(["point_id", "date"], as_index=False).mean(numeric_only=True)
     s2 = s2.groupby(["point_id", "date"], as_index=False).mean(numeric_only=True)
     panel = s1.merge(s2, on=["point_id", "date"], how="outer")
