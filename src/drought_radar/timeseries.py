@@ -64,19 +64,22 @@ def postprocess_s1(df: pd.DataFrame) -> pd.DataFrame:
 
 def run(sensor: str, limit: int | None, start: str | None, end: str | None):
     cfg = load_settings()["phase1"]
-    sc = cfg["sentinel1" if sensor == "s1" else "sentinel2"]
+    if sensor == "s1m":  # Morgenbahn: wie S1, nur andere Bahn und Zeitraum
+        sc = {**cfg["sentinel1"], **cfg["sentinel1_morning"]}
+    else:
+        sc = cfg["sentinel1" if sensor == "s1" else "sentinel2"]
     start, end = start or sc["start"], end or sc["end"]
     pts = load_points(limit)
     con = connect()
     bbox = bbox_of(pts)
-    bands = ["VV", "VH"] if sensor == "s1" else ["NDVI", "NDMI"]
+    bands = ["VV", "VH"] if sensor in ("s1", "s1m") else ["NDVI", "NDMI"]
     # Jahresweise Jobs: ein Job über 7–8 Jahre lief serverseitig in OutOfMemory
     years = range(int(start[:4]), int(end[:4]) + 1)
     tasks = []
     for y in years:
         y0 = max(start, f"{y}-01-01")
         y1 = min(end, f"{y}-12-31")
-        cube = s1_cube(con, bbox, y0, y1, sc) if sensor == "s1" else s2_cube(con, bbox, y0, y1, sc)
+        cube = s1_cube(con, bbox, y0, y1, sc) if sensor in ("s1", "s1m") else s2_cube(con, bbox, y0, y1, sc)
         tag = f"{sensor}_{y0[:7]}_{y1[:7]}" + (f"_n{len(pts)}" if limit else "")
         tasks.append((cube, f"drought-radar {tag}", PROCESSED / "openeo_raw" / tag))
     frames = run_point_jobs(
@@ -84,7 +87,7 @@ def run(sensor: str, limit: int | None, start: str | None, end: str | None):
         job_options={"executor-memory": "3G", "executor-memoryOverhead": "3G"},
     )
     df = pd.concat(frames, ignore_index=True)
-    if sensor == "s1":
+    if sensor in ("s1", "s1m"):
         df = postprocess_s1(df)
     out = PROCESSED / (f"ts_{sensor}.parquet" if not limit else f"ts_{sensor}_test.parquet")
     df.to_parquet(out)
@@ -95,7 +98,7 @@ def run(sensor: str, limit: int | None, start: str | None, end: str | None):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("sensor", choices=["s1", "s2"])
+    p.add_argument("sensor", choices=["s1", "s1m", "s2"])
     p.add_argument("--limit", type=int, help="Testlauf mit wenigen Punkten")
     p.add_argument("--start")
     p.add_argument("--end")

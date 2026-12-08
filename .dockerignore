@@ -1,0 +1,9 @@
+data/
+outputs/
+.git/
+logs_*.txt
+*.egg-info
+__pycache__/
+.env
+.Rhistory
+ZUSAMMENFASSUNG_PHD.md

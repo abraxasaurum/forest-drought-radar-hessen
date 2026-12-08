@@ -38,6 +38,11 @@ phase1:
     relative_orbit: 15          # eine Bahn: deckt 97,5 % der Punkte, konstanter Einfallswinkel
     coefficient: sigma0-ellipsoid
     baseline_years: [2016, 2017]
+  sentinel1_morning:             # Tagesgang: Morgen (06:34 MEZ) vs. Abend (Bahn 15, ~18:15 MEZ)
+    orbit_direction: DESCENDING
+    relative_orbit: 66          # deckt 100 % der Punkte
+    start: "2017-01-01"         # ab 2017 beide Satelliten (S1A+B)
+    end: "2022-06-30"
   sentinel2:
     collection: SENTINEL2_L2A
     start: "2017-01-01"

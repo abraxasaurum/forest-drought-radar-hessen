@@ -21,3 +21,4 @@ __pycache__/
 # Build
 *.egg-info/
 logs_*.txt
+ZUSAMMENFASSUNG_PHD.md

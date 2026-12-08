@@ -18,7 +18,8 @@ dependencies:
   - scipy
   - matplotlib
   - folium
-  - jupyterlab
+  - scikit-learn
+  - pyarrow
   - python-dotenv
   - pyyaml
   - requests

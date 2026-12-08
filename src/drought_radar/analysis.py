@@ -33,9 +33,14 @@ from .points import load_points
 OUT = OUTPUTS / "phase1"
 RADAR = ["VH_dB", "VV_dB", "VHVV_dB"]
 OPTICAL = ["NDMI", "NDVI"]
+# Tagesgang: Morgen (06:34, Bahn 66) minus Abend (~18:15, Bahn 15), in dB
+DIURNAL = ["VH_dd", "VV_dd"]
+SIGNALS = RADAR + DIURNAL + OPTICAL
 LABELS = {"VH_dB": "S1 VH", "VV_dB": "S1 VV", "VHVV_dB": "S1 VH/VV",
+          "VH_dd": "S1 VH Morgen−Abend", "VV_dd": "S1 VV Morgen−Abend",
           "NDMI": "S2 NDMI", "NDVI": "S2 NDVI"}
 COLORS = {"VH_dB": "#1f4e9c", "VV_dB": "#6b8fd6", "VHVV_dB": "#0b1f4d",
+          "VH_dd": "#2a9d8f", "VV_dd": "#8ac926",
           "NDMI": "#c2551b", "NDVI": "#e8a33d"}
 ONE_SIDED = {"NDMI", "NDVI"}  # optisch: nur Abfall zählt
 
@@ -59,6 +64,15 @@ def load_panel(test: bool = False) -> tuple[pd.DataFrame, gpd.GeoDataFrame]:
     s1 = s1.groupby(["point_id", "date"], as_index=False).mean(numeric_only=True)
     s2 = s2.groupby(["point_id", "date"], as_index=False).mean(numeric_only=True)
     panel = s1.merge(s2, on=["point_id", "date"], how="outer")
+    f1m = PROCESSED / f"ts_s1m{sfx}.parquet"
+    if f1m.exists():  # Morgenbahn -> Tagesgang (Morgen minus Abend, gleicher Monat)
+        m = pd.read_parquet(f1m)
+        m["date"] = pd.to_datetime(m["date"]).dt.to_period("M").dt.to_timestamp()
+        m = m.groupby(["point_id", "date"], as_index=False)[["VH_dB", "VV_dB"]].mean()
+        m = m.rename(columns={"VH_dB": "VH_m", "VV_dB": "VV_m"})
+        panel = panel.merge(m, on=["point_id", "date"], how="left")
+        panel["VH_dd"] = panel["VH_m"] - panel["VH_dB"]
+        panel["VV_dd"] = panel["VV_m"] - panel["VV_dB"]
     era = PROCESSED / "era5_points.parquet"
     if era.exists():
         e = pd.read_parquet(era)[["point_id", "date", "swvl2_z", "swvl1_z", "t2m_z", "wb_z"]]
@@ -71,10 +85,10 @@ def load_panel(test: bool = False) -> tuple[pd.DataFrame, gpd.GeoDataFrame]:
 def control_z(panel: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     """z-Werte relativ zur stabilen Kontrolle, mit punktspezifischem Basis-Offset."""
     p = panel.copy()
-    base = {v: cfg["sentinel1"]["baseline_years"] for v in RADAR}
+    base = {v: cfg["sentinel1"]["baseline_years"] for v in RADAR + DIURNAL}
     base.update({v: cfg["sentinel2"]["baseline_years"] for v in OPTICAL})
     stable = p[p["cls"] == "stable"]
-    for v in RADAR + OPTICAL:
+    for v in SIGNALS:
         if v not in p:
             continue
         # 1) Abweichung vom Kontroll-Median (gleicher Monat, gleicher Blatttyp)
@@ -113,7 +127,7 @@ def add_rel_month(p: pd.DataFrame, seed: int) -> pd.DataFrame:
 
 def epoch_curves(p: pd.DataFrame, window) -> pd.DataFrame:
     w = p[(p["rel"] >= window[0]) & (p["rel"] <= window[1])]
-    zc = [f"{v}_z" for v in RADAR + OPTICAL if f"{v}_z" in p]
+    zc = [f"{v}_z" for v in SIGNALS if f"{v}_z" in p]
     g = w.groupby(["cls", "leaf", "rel"])[zc]
     return pd.concat({"median": g.median(), "q25": g.quantile(0.25),
                       "q75": g.quantile(0.75), "n": g.count()}, axis=1)
@@ -124,7 +138,7 @@ def fig_epoch(curves: pd.DataFrame, path):
     fig, axes = plt.subplots(1, len(leaves), figsize=(6.5 * len(leaves), 4.6), sharey=True)
     axes = np.atleast_1d(axes)
     for ax, leaf in zip(axes, leaves):
-        for v in RADAR + OPTICAL:
+        for v in SIGNALS:
             col = f"{v}_z"
             if ("median", col) not in curves:
                 continue
@@ -170,14 +184,14 @@ def detections(p: pd.DataFrame, a: dict) -> pd.DataFrame:
     rows = []
     for pid, g in w.groupby("point_id"):
         r = {"point_id": pid, "cls": g["cls"].iat[0], "leaf": g["leaf"].iat[0]}
-        for v in RADAR + OPTICAL:
+        for v in SIGNALS:
             col = f"{v}_z"
             if col in g:
                 r[v] = first_detection(g[col].to_numpy(), g["rel"].to_numpy(),
                                        a["detection_z"], a["detection_persistence"], v in ONE_SIDED)
         rows.append(r)
     d = pd.DataFrame(rows)
-    d["radar_first"] = d[RADAR].min(axis=1)
+    d["radar_first"] = d[[v for v in RADAR + DIURNAL if v in d]].min(axis=1)
     d["optical_first"] = d[OPTICAL].min(axis=1)
     d["radar_lead_vs_optical"] = d["optical_first"] - d["radar_first"]  # >0: Radar früher
     return d
@@ -186,7 +200,7 @@ def detections(p: pd.DataFrame, a: dict) -> pd.DataFrame:
 def summarize_detections(d: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for (leaf, v), _ in pd.MultiIndex.from_product(
-            [sorted(d["leaf"].unique()), RADAR + OPTICAL + ["radar_first", "optical_first"]]).to_frame().iterrows():
+            [sorted(d["leaf"].unique()), SIGNALS + ["radar_first", "optical_first"]]).to_frame().iterrows():
         if v not in d:
             continue
         dm = d[(d["cls"] == "damaged") & (d["leaf"] == leaf)][v]
@@ -212,7 +226,7 @@ def fig_lead(d: pd.DataFrame, summary: pd.DataFrame, path):
     fig, axes = plt.subplots(1, 2, figsize=(12, 4.6))
     # (a) Detektionsmonat je Variable
     ax = axes[0]
-    vars_ = [v for v in RADAR + OPTICAL if v in dm]
+    vars_ = [v for v in SIGNALS if v in dm]
     pos = 0
     ticks, labels = [], []
     for v in vars_:
@@ -274,6 +288,20 @@ def auc_rank(y: np.ndarray, score: np.ndarray) -> float:
     return float((r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
 
 
+def block_bootstrap_auc(y, score, groups, seed, n_boot: int = 1000) -> tuple[float, float]:
+    """95-%-Intervall der AUC: räumliche 10-km-Blöcke werden mit Zurücklegen gezogen
+    (berücksichtigt die räumliche Abhängigkeit benachbarter Punkte)."""
+    rng = np.random.default_rng(seed)
+    ub = np.unique(groups)
+    idx_by = {g: np.flatnonzero(groups == g) for g in ub}
+    aucs = []
+    for _ in range(n_boot):
+        idx = np.concatenate([idx_by[g] for g in rng.choice(ub, len(ub))])
+        if 0 < y[idx].sum() < len(idx):
+            aucs.append(auc_rank(y[idx], score[idx]))
+    return tuple(np.percentile(aucs, [2.5, 97.5]))
+
+
 def early_warning(p: pd.DataFrame, pts: gpd.GeoDataFrame, leads, seed) -> pd.DataFrame:
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.model_selection import GroupKFold
@@ -284,10 +312,11 @@ def early_warning(p: pd.DataFrame, pts: gpd.GeoDataFrame, leads, seed) -> pd.Dat
     sets = {
         "Radar": [f"{v}_z" for v in RADAR],
         "Optisch": [f"{v}_z" for v in OPTICAL],
+        "Tagesgang": [f"{v}_z" for v in DIURNAL],
         "Klima": ["swvl2_z", "swvl1_z", "t2m_z", "wb_z"],
     }
     sets["Radar+Klima"] = sets["Radar"] + sets["Klima"]
-    sets["Alle"] = sets["Radar"] + sets["Optisch"] + sets["Klima"]
+    sets["Alle"] = sets["Radar"] + sets["Tagesgang"] + sets["Optisch"] + sets["Klima"]
     rows = []
     for lead in leads:
         # Merkmale: Mittel der 3 Monate bis (Schaden - lead), plus 12-Monats-Klima
@@ -317,8 +346,10 @@ def early_warning(p: pd.DataFrame, pts: gpd.GeoDataFrame, leads, seed) -> pd.Dat
                 rf.fit(X[tr], y[tr])
                 proba[te] = rf.predict_proba(X[te])[:, 1]
             ok = ~np.isnan(proba)
+            lo, hi = block_bootstrap_auc(y[ok], proba[ok], groups[ok], seed)
             rows.append({"lead_months": lead, "features": name,
-                         "auc": auc_rank(y[ok], proba[ok]), "n": int(ok.sum())})
+                         "auc": auc_rank(y[ok], proba[ok]), "auc_lo": lo, "auc_hi": hi,
+                         "n": int(ok.sum())})
     return pd.DataFrame(rows)
 
 
