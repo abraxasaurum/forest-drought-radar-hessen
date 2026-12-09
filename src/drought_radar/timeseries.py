@@ -84,7 +84,9 @@ def run(sensor: str, limit: int | None, start: str | None, end: str | None):
         tasks.append((cube, f"drought-radar {tag}", PROCESSED / "openeo_raw" / tag))
     frames = run_point_jobs(
         tasks, pts, bands, buffer_m=cfg["sampling"]["buffer_m"], chunk_size=900,
-        job_options={"executor-memory": "3G", "executor-memoryOverhead": "3G"},
+        # soft-errors: einzelne defekte Archivszenen ("No tiffs found") überspringen statt den Job abzubrechen
+        job_options={"executor-memory": "3G", "executor-memoryOverhead": "3G",
+                     **({"soft-errors": True} if sensor == "s1m" else {})},
     )
     df = pd.concat(frames, ignore_index=True)
     if sensor in ("s1", "s1m"):

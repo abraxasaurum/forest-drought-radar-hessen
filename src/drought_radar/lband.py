@@ -91,17 +91,18 @@ def main():
     by_cls = zdf.groupby(["time", "damage_class"])["vod_z"].mean().unstack()
     era = pd.read_parquet(PROCESSED / "era5_points.parquet").groupby("date")["swvl2_z"].mean()
 
+    LBL = {"viel Kronenverlust": "high canopy loss", "wenig Kronenverlust": "low canopy loss"}
     fig, ax = plt.subplots(figsize=(11, 4.3))
     sm = lambda s: s.rolling(3, center=True, min_periods=2).mean()
-    ax.plot(sm(era.loc["2012":"2021"]), color="#8c6d31", lw=1.2, label="ERA5-Land Bodenfeuchte 7–28 cm (z)")
+    ax.plot(sm(era.loc["2012":"2021"]), color="#8c6d31", lw=1.2, label="ERA5-Land soil moisture 7–28 cm (z)")
     for c, col in (("viel Kronenverlust", "#b2182b"), ("wenig Kronenverlust", "#2166ac")):
         if c in by_cls:
-            ax.plot(sm(by_cls[c]), color=col, lw=2, label=f"L-VOD, Zellen mit {c}")
+            ax.plot(sm(by_cls[c]), color=col, lw=2, label=f"L-VOD, cells with {LBL[c]}")
     ax.axhline(0, color="grey", lw=0.6)
     for y in (2018, 2019, 2020):
         ax.axvspan(pd.Timestamp(f"{y}-04-01"), pd.Timestamp(f"{y}-10-01"), color="orange", alpha=0.08)
-    ax.set_ylabel("z (ggü. 2011–2017)")
-    ax.set_title("L-Band-VOD (VODCA v2, SMOS+SMAP, 0,25°) über Hessens Wald – 3-Monats-Mittel")
+    ax.set_ylabel("z (vs. 2011–2017)")
+    ax.set_title("L-band VOD (VODCA v2, SMOS+SMAP, 0.25°) over Hessen's forests – 3-month mean")
     ax.legend(frameon=False, fontsize=8, loc="lower left")
     fig.tight_layout()
     fig.savefig(OUT / "fig5_lband_timeseries.png", dpi=200)
@@ -118,10 +119,10 @@ def main():
     fig, ax = plt.subplots(figsize=(5.5, 4.3))
     sc = ax.scatter(per_cell["damage"] * 100, per_cell["vod_z"], s=per_cell["forest"] * 120,
                     c=per_cell["forest"], cmap="Greens", edgecolor="k", lw=0.4)
-    ax.set_xlabel("Kronenverlust 2018–2021 [% der Waldfläche der Zelle]")
-    ax.set_ylabel("mittlere L-VOD-Anomalie Apr–Okt 2018–2020 (z)")
-    ax.set_title(f"25-km-Zellen (n={len(per_cell)}), Spearman ρ = {rho:.2f} (p = {p:.3f})", fontsize=9)
-    fig.colorbar(sc, ax=ax, label="Waldanteil")
+    ax.set_xlabel("Canopy loss 2018–2021 [% of cell forest area]")
+    ax.set_ylabel("Mean L-VOD anomaly Apr–Oct 2018–2020 (z)")
+    ax.set_title(f"25 km cells (n={len(per_cell)}), Spearman ρ = {rho:.2f} (p = {p:.3f})", fontsize=9)
+    fig.colorbar(sc, ax=ax, label="Forest fraction")
     fig.tight_layout()
     fig.savefig(OUT / "fig5_lband_cells.png", dpi=200)
     plt.close(fig)

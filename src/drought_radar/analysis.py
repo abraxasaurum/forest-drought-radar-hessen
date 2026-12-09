@@ -37,11 +37,12 @@ OPTICAL = ["NDMI", "NDVI"]
 DIURNAL = ["VH_dd", "VV_dd"]
 SIGNALS = RADAR + DIURNAL + OPTICAL
 LABELS = {"VH_dB": "S1 VH", "VV_dB": "S1 VV", "VHVV_dB": "S1 VH/VV",
-          "VH_dd": "S1 VH Morgen−Abend", "VV_dd": "S1 VV Morgen−Abend",
+          "VH_dd": "S1 VH morning−evening", "VV_dd": "S1 VV morning−evening",
           "NDMI": "S2 NDMI", "NDVI": "S2 NDVI"}
 COLORS = {"VH_dB": "#1f4e9c", "VV_dB": "#6b8fd6", "VHVV_dB": "#0b1f4d",
           "VH_dd": "#2a9d8f", "VV_dd": "#8ac926",
           "NDMI": "#c2551b", "NDVI": "#e8a33d"}
+LEAF_EN = {"Laub": "Broadleaf", "Nadel": "Conifer"}
 ONE_SIDED = {"NDMI", "NDVI"}  # optisch: nur Abfall zählt
 
 
@@ -155,11 +156,11 @@ def fig_epoch(curves: pd.DataFrame, path):
         ax.axhline(0, color="grey", lw=0.6)
         ax.axhspan(-2, 2, color="grey", alpha=0.06)
         n_dmg = int(curves.loc[("damaged", leaf)]["n"].max().max())
-        ax.set_title(f"{leaf}wald (n geschädigt = {n_dmg})")
-        ax.set_xlabel("Monate relativ zum Kronenverlust (DLR FCCL)")
-    axes[0].set_ylabel("z (Abweichung von stabiler Kontrolle)")
+        ax.set_title(f"{LEAF_EN.get(leaf, leaf)} forest (n damaged = {n_dmg})")
+        ax.set_xlabel("Months relative to canopy loss (DLR FCCL)")
+    axes[0].set_ylabel("z (deviation from stable control)")
     axes[0].legend(loc="lower left", fontsize=8, frameon=False)
-    fig.suptitle("Durchgezogen: geschädigt (Median, IQR) · gepunktet: stabile Kontrolle", fontsize=9)
+    fig.suptitle("Solid: damaged (median, IQR) · dotted: stable control", fontsize=9)
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)
@@ -236,24 +237,24 @@ def fig_lead(d: pd.DataFrame, summary: pd.DataFrame, path):
                 bp = ax.boxplot(x, positions=[pos], widths=0.6, patch_artist=True, showfliers=False)
                 bp["boxes"][0].set(facecolor=COLORS[v], alpha=0.35 if j else 0.8)
             ticks.append(pos)
-            labels.append(f"{LABELS[v]}\n{leaf}")
+            labels.append(f"{LABELS[v]}\n{LEAF_EN.get(leaf, leaf)}")
             pos += 1
         pos += 0.6
     ax.set_xticks(ticks, labels, fontsize=7, rotation=45, ha="right")
     ax.axhline(0, color="k", lw=1)
-    ax.set_ylabel("Erst-Detektion (Monate rel. zum Kronenverlust)")
-    ax.set_title("(a) Wann schlägt welches Signal an?")
+    ax.set_ylabel("First detection (months rel. to canopy loss)")
+    ax.set_title("(a) When does each signal respond?")
     # (b) Vorlauf Radar ggü. optisch
     ax = axes[1]
     for j, leaf in enumerate(leaves):
         x = dm.loc[dm["leaf"] == leaf, "radar_lead_vs_optical"].dropna()
         if len(x):
-            ax.hist(x, bins=np.arange(-24.5, 25.5, 1), alpha=0.55, label=f"{leaf} (Median {x.median():+.0f} Mon., n={len(x)})")
+            ax.hist(x, bins=np.arange(-24.5, 25.5, 1), alpha=0.55, label=f"{LEAF_EN.get(leaf, leaf)} (median {x.median():+.0f} months, n={len(x)})")
     ax.axvline(0, color="k", lw=1)
-    ax.set_xlabel("Vorlauf Radar ggü. optisch [Monate]  (>0: Radar früher)")
-    ax.set_ylabel("Punkte")
+    ax.set_xlabel("Radar lead over optical [months]  (>0: radar earlier)")
+    ax.set_ylabel("Points")
     ax.legend(frameon=False, fontsize=8)
-    ax.set_title("(b) Vorwarnzeit Radar vs. optisch")
+    ax.set_title("(b) Lead time radar vs. optical")
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)
@@ -267,11 +268,11 @@ def fig_map(pts: gpd.GeoDataFrame, path):
              ("stable", "Nadel"): ("#2166ac", "^"), ("stable", "Laub"): ("#67a9cf", "o")}
     for (cls, leaf), g in pts.groupby(["cls", "leaf"]):
         c, m = style.get((cls, leaf), ("k", "."))
-        lab = f"{'geschädigt' if cls == 'damaged' else 'stabil'}, {leaf} (n={len(g)})"
+        lab = f"{'damaged' if cls == 'damaged' else 'stable'}, {LEAF_EN.get(leaf, leaf).lower()} (n={len(g)})"
         g.to_crs(kreise.crs).plot(ax=ax, color=c, marker=m, markersize=5, alpha=0.7, label=lab)
     ax.legend(loc="lower left", fontsize=7, frameon=False)
     ax.set_axis_off()
-    ax.set_title("Stichprobe Hessen: DLR-FCCL-Schäden 2019–2021 vs. stabiler Wald")
+    ax.set_title("Sample, Hessen: DLR FCCL canopy loss 2019–2021 vs. stable forest")
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)
@@ -311,19 +312,19 @@ def early_warning(p: pd.DataFrame, pts: gpd.GeoDataFrame, leads, seed) -> pd.Dat
     block = pd.Series(block.values, index=pts["point_id"])
     sets = {
         "Radar": [f"{v}_z" for v in RADAR],
-        "Optisch": [f"{v}_z" for v in OPTICAL],
-        "Tagesgang": [f"{v}_z" for v in DIURNAL],
-        "Klima": ["swvl2_z", "swvl1_z", "t2m_z", "wb_z"],
+        "Optical": [f"{v}_z" for v in OPTICAL],
+        "Diurnal": [f"{v}_z" for v in DIURNAL],
+        "Climate": ["swvl2_z", "swvl1_z", "t2m_z", "wb_z"],
     }
-    sets["Radar+Klima"] = sets["Radar"] + sets["Klima"]
-    sets["Alle"] = sets["Radar"] + sets["Tagesgang"] + sets["Optisch"] + sets["Klima"]
+    sets["Radar+Climate"] = sets["Radar"] + sets["Climate"]
+    sets["All"] = sets["Radar"] + sets["Diurnal"] + sets["Optical"] + sets["Climate"]
     rows = []
     for lead in leads:
         # Merkmale: Mittel der 3 Monate bis (Schaden - lead), plus 12-Monats-Klima
         win = p[(p["rel"] <= -lead) & (p["rel"] > -lead - 3)]
         feat = win.groupby("point_id")[[c for s in sets.values() for c in s if c in p]].mean()
         clim = p[(p["rel"] <= -lead) & (p["rel"] > -lead - 12)].groupby("point_id")[
-            [c for c in sets["Klima"] if c in p]].mean().add_suffix("_12m")
+            [c for c in sets["Climate"] if c in p]].mean().add_suffix("_12m")
         feat = feat.join(clim)
         meta = p.drop_duplicates("point_id").set_index("point_id")[["cls", "leaf"]]
         feat = feat.join(meta)
@@ -358,12 +359,12 @@ def fig_rf(res: pd.DataFrame, path):
     for name, g in res.groupby("features"):
         ax.plot(g["lead_months"], g["auc"], "o-", label=name)
     ax.axhline(0.5, color="grey", ls=":", lw=1)
-    ax.set_xlabel("Vorhersage x Monate vor dem Kronenverlust")
-    ax.set_ylabel("AUC (räumliche Block-CV)")
+    ax.set_xlabel("Prediction x months before canopy loss")
+    ax.set_ylabel("ROC-AUC (spatial block CV)")
     ax.set_ylim(0.4, 1.0)
     ax.invert_xaxis()
     ax.legend(frameon=False, fontsize=8)
-    ax.set_title("Frühwarnmodell: geschädigt vs. stabil")
+    ax.set_title("Early-warning model: damaged vs. stable")
     fig.tight_layout()
     fig.savefig(path, dpi=200)
     plt.close(fig)

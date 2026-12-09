@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from .analysis import (LABELS, OPTICAL, OUT, RADAR, add_rel_month, control_z,
+from .analysis import (LABELS, LEAF_EN, OPTICAL, OUT, RADAR, add_rel_month, control_z,
                        detections, load_panel)
 from .config import load_settings
 
@@ -114,10 +114,10 @@ def main():
         ax.set_xticks(range(1, len(order) + 1), order, rotation=20)
         c = ci[ci["leaf"] == leaf].set_index("variable").reindex(order)
         ax.errorbar(range(1, len(order) + 1), c["skill"], yerr=[c["skill"] - c["skill_lo"], c["skill_hi"] - c["skill"]],
-                    fmt="o", color="#c2551b", capsize=3, label="Hauptkonfig. ± 95-%-CI")
+                    fmt="o", color="#c2551b", capsize=3, label="main configuration ± 95 % CI")
         ax.axhline(0, color="grey", lw=0.6)
-        ax.set_title(f"{leaf}wald – 27 Analyse-Varianten")
-    axes[0].set_ylabel("Frühwarn-Skill (Treffer ≥3 Mon. vorher − Fehlalarme)")
+        ax.set_title(f"{LEAF_EN.get(leaf, leaf)} forest – 27 analysis variants")
+    axes[0].set_ylabel("Early-warning skill (hits ≥3 months ahead − false alarms)")
     axes[0].legend(frameon=False, fontsize=8)
     fig.tight_layout()
     fig.savefig(OUT / "fig6_robustness.png", dpi=200)
