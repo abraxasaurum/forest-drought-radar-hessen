@@ -1,6 +1,6 @@
 # Reproduzierbare Umgebung für die Pipeline (Phase 1).
 #   docker build -t drought-radar .
-#   docker run --rm -v "$PWD/data:/app/data" -v "$PWD/outputs:/app/outputs" \
+#   docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/data:/app/data" -v "$PWD/outputs:/app/outputs" \
 #              drought-radar python -m drought_radar.analysis
 # openEO-/CDS-Zugang: Token-Dateien als Volume einhängen, nie ins Image kopieren:
 #   -v ~/.local/share/openeo-python-client:/root/.local/share/openeo-python-client

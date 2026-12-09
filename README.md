@@ -136,11 +136,11 @@ bash scripts/run_phase1.sh full             # full Phase 1
 python -m drought_radar.robustness          # sensitivity analysis + bootstrap CIs
 ```
 
-Docker (reproducible environment; credentials are mounted, never baked into the image):
+Docker (reproducible environment, verified to reproduce all results exactly; credentials are mounted, never baked into the image):
 
 ```bash
 docker build -t drought-radar .
-docker run --rm -v "$PWD/data:/app/data" -v "$PWD/outputs:/app/outputs" drought-radar
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD/data:/app/data" -v "$PWD/outputs:/app/outputs" drought-radar
 ```
 
 Synthetic end-to-end test (no downloads), with a known built-in signal

@@ -116,6 +116,7 @@ def retry(fn, *args, tries: int = 8, **kw):
     """openEO-Aufruf mit Backoff bei 429 (Rate-Limit) und 5xx (Server)."""
     import time
 
+    import requests
     from openeo.rest import OpenEoApiPlainError
 
     for k in range(tries):
@@ -125,9 +126,15 @@ def retry(fn, *args, tries: int = 8, **kw):
             code = getattr(e, "http_status_code", None)
             if code not in (429, 500, 502, 503, 504) or k == tries - 1:
                 raise
-            wait = min(300, 15 * 2 ** k)
-            print(f"openEO {code}, neuer Versuch in {wait}s ...", flush=True)
-            time.sleep(wait)
+            reason = f"openEO {code}"
+        except (requests.ConnectionError, requests.Timeout) as e:
+            # instabile Internetverbindung: kurze Abbrüche abwarten
+            if k == tries - 1:
+                raise
+            reason = f"Verbindungsfehler ({type(e).__name__})"
+        wait = min(300, 15 * 2 ** k)
+        print(f"{reason}, neuer Versuch in {wait}s ...", flush=True)
+        time.sleep(wait)
 
 
 def _wait(job, poll: int = 60):
@@ -138,7 +145,7 @@ def _wait(job, poll: int = 60):
         if st == "finished":
             return
         if st in ("error", "canceled"):
-            logs = "\n".join(str(l.get("message"))[:300] for l in job.logs(level="error")[-5:])
+            logs = "\n".join(str(l.get("message"))[:300] for l in retry(job.logs, level="error")[-5:])
             raise RuntimeError(f"Job {job.job_id}: {st}\n{logs}")
         time.sleep(poll)
 
