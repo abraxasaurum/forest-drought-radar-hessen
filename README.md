@@ -5,8 +5,8 @@
 Monitoring forest drought stress in Hessen (Germany) with open Copernicus data, computed
 server-side with [openEO on the Copernicus Data Space Ecosystem](https://dataspace.copernicus.eu).
 
-> Status (Dec 2026): Phase 1 complete on real data (1,747 points). Morning–evening
-> (diurnal) Sentinel-1 comparison in progress. Phase 2 (district maps, PostGIS) in preparation.
+> Status (Dec 2026): Phase 1 complete on real data (1,747 points), including the
+> morning–evening (diurnal) Sentinel-1 comparison. Phase 2 (district maps, PostGIS) in preparation.
 
 ## Key result
 
@@ -28,6 +28,8 @@ points; 95 % CI from a spatial block bootstrap (10 km blocks):
 | S1 VH | 19 % / 9 % | 0.11 [0.05–0.16] | 21 % / 5 % | 0.15 [0.09–0.22] |
 | S1 VV | 18 % / 9 % | 0.10 [0.05–0.15] | 22 % / 7 % | 0.15 [0.09–0.22] |
 | S1 VH/VV | 5 % / 5 % | 0.00 [−0.03–0.03] | 10 % / 4 % | 0.06 [0.02–0.09] |
+| S1 VH morning−evening | 19 % / 6 % | 0.13 [0.08–0.17] | 17 % / 5 % | 0.12 [0.06–0.18] |
+| S1 VV morning−evening | 19 % / 7 % | 0.11 [0.07–0.15] | 19 % / 6 % | 0.13 [0.07–0.19] |
 
 The ranking is **robust**: NDMI has the highest skill in all 27 analysis variants
 (threshold z = −1.5/−2/−2.5 × persistence 1/2/3 months × S1 baseline 2016/2017/2016–17;
@@ -42,6 +44,18 @@ Early-warning random forest (damaged vs. stable, spatial block CV), ROC-AUC [95 
 | Radar + climate | 0.71 [0.68–0.74] | 0.67 [0.64–0.69] | 0.65 [0.62–0.68] |
 | Climate (ERA5-Land) | 0.67 [0.63–0.70] | 0.67 [0.64–0.71] | 0.67 [0.63–0.70] |
 | Radar | 0.64 [0.61–0.67] | 0.58 [0.54–0.61] | 0.54 [0.50–0.57] |
+| Diurnal (morning−evening) | 0.64 [0.61–0.67] | 0.57 [0.53–0.60] | 0.57 [0.53–0.60] |
+
+**Diurnal (morning–evening) backscatter.** Trees refill their water storage overnight;
+under drought stress this refilling becomes incomplete, which has been proposed as an
+early radar indicator (van Emmerik et al. 2015; Konings et al. 2017). We compared the
+descending morning orbit 66 (≈ 06:30 local time, 100 % of points) with the ascending
+evening orbit 15, as monthly means 2017 – 06/2022. **The morning−evening difference shows no
+systematic departure before canopy loss** (Fig. 1, green); its early-warning skill
+(0.11–0.13) is on par with single-pass C-band and far below NDMI. Caveats: the two passes
+are days apart and averaged per month, morning dew raises backscatter, and the two
+geometries differ — so this does not rule out a diurnal signal, but C-band monthly
+composites do not resolve it.
 
 **L-band context (VODCA v2, SMOS+SMAP, 0.25°).** During the 2018 drought, L-band VOD over
 Hessen *rose* while ERA5-Land soil moisture dropped to z ≈ −3 — most likely soil-moisture /
@@ -52,7 +66,8 @@ the 25 km cell level VOD anomalies are unrelated to the share of canopy loss
 ### What this means
 
 1. C-band (5.6 cm) is dominated by the upper canopy and mostly sees **structure** — it
-   misses the loss of vegetation water before the trees die.
+   misses the loss of vegetation water before the trees die, in single passes as well as
+   in the morning–evening difference.
 2. Optical SWIR indices **do** see the stress early, but only under clear skies (winter
    months: 8–60 % valid observations) and only in the top of the canopy.
 3. L-band is physically the right signal, but today's radiometers are too coarse
@@ -77,7 +92,7 @@ earlier, and by how many months?** Does this differ between broadleaf and conife
 | | |
 |---|---|
 | Reference for damage | DLR Forest Canopy Cover Loss (FCCL), monthly, 10 m, 2017-09 – 2025-10 (Thonfeld et al. 2026) |
-| Radar | Sentinel-1 GRD, VV / VH / VH-VV ratio, σ⁰ (ellipsoid), ascending relative orbit 15 only (≈18:15 local time, constant incidence angle, 97.5 % of points), monthly mean, 2016 – 06/2022 |
+| Radar | Sentinel-1 GRD, VV / VH / VH-VV ratio, σ⁰ (ellipsoid), ascending relative orbit 15 (≈18:15 local time, constant incidence angle, 97.5 % of points), monthly mean, 2016 – 06/2022; plus descending orbit 66 (≈06:30) 2017 – 06/2022 for the morning–evening difference |
 | Optical | Sentinel-2 L2A, NDVI / NDMI, SCL cloud mask, monthly median |
 | Climate | ERA5-Land soil moisture (0–7, 7–28 cm), temperature, water balance; z-scores vs. 1991–2020 |
 | Leaf type | Copernicus HRL Dominant Leaf Type (CLMS VLCC) |
@@ -104,8 +119,8 @@ earlier, and by how many months?** Does this differ between broadleaf and conife
 - **Optical reference.** The DLR FCCL loss date is itself derived from optical data
   (Sentinel-2/Landsat). NDVI firing in the loss month is therefore partly built in; the
   NDMI lead of 6–8 months is not, but the comparison is not fully independent.
-- One orbit and one time of day (evening); monthly averages — sub-monthly dynamics and
-  morning/evening differences are not captured (morning orbit analysis in progress).
+- Monthly averages of single orbits (evening 15, morning 66) — sub-monthly dynamics and
+  same-day morning/evening pairs are not captured.
 - S2 baseline is a single year (2017); broadleaf damaged sample is small (n = 247);
   2.5 % of points lie outside orbit 15 and have no radar data.
 
