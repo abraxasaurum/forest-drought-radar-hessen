@@ -154,5 +154,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--step", type=int, default=2)
+    ap.add_argument("--strip", nargs=2, type=float, metavar=("SOUTH", "NORTH"),
+                    help="anderen Breitenstreifen laden (eigener Ordner), z. B. 37.8 38.55")
     a = ap.parse_args()
+    if a.strip:
+        BBOX.update(south=a.strip[0], north=a.strip[1])
+        OUT = DATA_1B / f"cygnss_l1_{a.strip[0]:.2f}_{a.strip[1]:.2f}"
     main(a.workers, a.step)

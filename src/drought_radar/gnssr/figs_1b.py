@@ -71,7 +71,11 @@ def fig_map():
         a = f.read(1, out_shape=(f.height // 10, f.width // 10))
         ext = (f.bounds.left, f.bounds.right, f.bounds.bottom, f.bounds.top)
     ax.imshow(np.where(a > 0, 1, np.nan), extent=ext, cmap="Greens", vmin=0, vmax=2.5, alpha=0.6)
-    cells[cells["water_suspect"].astype(bool) & (cells["forest"] >= 0.3)].boundary.plot(ax=ax, color="#1f78b4", lw=0.6)
+    cells[cells["water_suspect"].astype(bool) & (cells["forest"] >= 0.3) & (cells["n_obs"] >= 20)].boundary.plot(
+        ax=ax, color="#1f78b4", lw=0.6)
+    from shapely.geometry import LineString
+    lim = gpd.GeoSeries([LineString([(BBOX["west"] - 1, 37.5), (BBOX["east"] + 1, 37.5)])], crs=4326).to_crs(cells.crs)
+    lim.plot(ax=ax, color="#7b2cbf", lw=1.2, ls="--")
     cells[cells["cls"] == "damaged"].plot(ax=ax, facecolor="none", edgecolor="#b2182b", lw=1.2)
     cells[cells["cls"] == "stable"].plot(ax=ax, facecolor="none", edgecolor="#2166ac", lw=0.8, ls="--")
     tr.boundary.plot(ax=ax, color="k", lw=0.8, ls=":")
@@ -84,7 +88,8 @@ def fig_map():
         Line2D([], [], color="#b2182b", lw=1.2, label=f"5 km cell damaged (n={int((cells['cls'] == 'damaged').sum())})"),
         Line2D([], [], color="#2166ac", lw=0.8, ls="--", label=f"5 km cell stable (n={int((cells['cls'] == 'stable').sum())})"),
         Line2D([], [], color="#1f78b4", lw=0.6, label="cell excluded (water suspect)"),
-        Line2D([], [], color="k", lw=0.8, ls=":", label="Sentinel-1 track 74 (ascending)")]
+        Line2D([], [], color="k", lw=0.8, ls=":", label="Sentinel-1 track 74 (ascending)"),
+        Line2D([], [], color="#7b2cbf", lw=1.2, ls="--", label="≈ limit of usable CYGNSS data (37.5° N)")]
     x0, y0, x1, y1 = cells.total_bounds
     ax.set_xlim(x0, x1); ax.set_ylim(y0 - 0.35 * (y1 - y0), y1)
     ax.legend(handles=h, loc="lower left", fontsize=7, frameon=True, ncol=2)

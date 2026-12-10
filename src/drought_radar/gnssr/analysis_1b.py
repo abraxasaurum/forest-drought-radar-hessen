@@ -55,7 +55,13 @@ def blocks_3035(gdf, size=10_000):
 
 def load_cells():
     cells = gpd.read_file(DATA_1B / "cells_cygnss.gpkg")
-    f = cells[(cells["forest"] >= 0.3) & ~cells["water_suspect"].astype(bool)].copy()
+    g = pd.read_parquet(DATA_1B / "cygnss_cells_monthly.parquet")
+    g = g[g["date"].between("2019-01-01", "2023-12-31")]
+    n_months = g.groupby("cell_id").size()
+    # nur Zellen mit CYGNSS-Daten (>= 36 von 60 Monaten); Randzellen des EFDA-Fensters liegen
+    # außerhalb des CYGNSS-Ausschnitts und hätten sonst als „nie erkannt“ gezählt
+    f = cells[(cells["forest"] >= 0.3) & ~cells["water_suspect"].astype(bool)
+              & cells["cell_id"].isin(n_months[n_months >= 36].index)].copy()
     hi = f["damage_share"].quantile(0.85)
     f["cls"] = np.select([f["damage_share"] >= hi, (f["damage_share"] < 0.002) & (f["other"] / f["forest"] < 0.02)],
                          ["damaged", "stable"], default=None)
@@ -65,7 +71,6 @@ def load_cells():
     f["loss_month"] = np.where(f["cls"] == "damaged", f["loss_year"].astype(int).astype(str) + "-07", None)
     print(f"Zellen: geschädigt {int((f['cls'] == 'damaged').sum())} (Schadanteil >= {hi:.1%} des Waldes), "
           f"stabil {int((f['cls'] == 'stable').sum())}")
-    g = pd.read_parquet(DATA_1B / "cygnss_cells_monthly.parquet")
     g["point_id"] = g["cell_id"].astype(str)
     c = f.to_crs(4326).geometry.centroid
     e = era5_z(c.x.values, c.y.values, f["point_id"].values)

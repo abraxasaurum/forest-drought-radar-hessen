@@ -32,11 +32,22 @@ BAD_BITS = [1, 3, 4, 5, 6, 7, 8, 9, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 
 OUT = DATA_1B / "cygnss_cells_monthly.parquet"
 
 
-def main():
-    d = pd.read_parquet(DATA_1B / "cygnss_all.parquet")
+def combine():
+    """Alle Granulen-Parquets (Hauptausschnitt + Nordstreifen) zu einer Datei zusammenfassen."""
+    files = sorted(DATA_1B.glob("cygnss_l1*/*.parquet"))
+    parts = [pd.read_parquet(x) for x in files]
+    d = pd.concat([x for x in parts if len(x)], ignore_index=True)
     for c in d.columns:
         if c != "time":
             d[c] = pd.to_numeric(d[c], errors="coerce")
+    d = d.drop_duplicates(["time", "sp_lat", "sp_lon"])
+    d.to_parquet(DATA_1B / "cygnss_all.parquet")
+    print(f"{len(files)} Granulen-Dateien, {len(d):,} Spiegelpunkte")
+    return d
+
+
+def main():
+    d = combine()
     n0 = len(d)
     q = d["quality_flags"].fillna(2 ** 31 - 1).astype(np.int64)
     bad = np.bitwise_or.reduce([1 << b for b in BAD_BITS])
