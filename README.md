@@ -143,11 +143,23 @@ earlier, and by how many months?** Does this differ between broadleaf and conife
 > Hessen lies outside CYGNSS coverage (±38°), so the test uses southern Iberia
 > (36.0–37.8° N, 7.6–3.0° W). Code: `src/drought_radar/gnssr/`; the Phase 1 results are unchanged.
 
-**Result: no robust CYGNSS early signal.** Damaged 5 km cells show a weak, not significant
+**Result in two parts.** (1) **Positive control passed:** the processed CYGNSS reflectivity
+follows soil moisture as physics predicts — per 5 km cell, monthly anomalies correlate with
+ERA5-Land soil moisture at median **r = 0.29 [0.27–0.32] over open land** (781 cells; regional
+mean r = 0.58) and, attenuated by the canopy, **r = 0.16 [0.13–0.21] under forest** (190 cells;
+regional r = 0.42). This shows the processing chain works and the signal is physically meaningful
+— *in principle*. (2) **No robust CYGNSS early signal of forest disturbance.** Damaged 5 km cells show a weak, not significant
 early-warning skill of **0.07 [−0.01–0.15]** (hits ≥ 3 months ahead 12 % vs. false alarms 5 %).
 Sentinel-1 again shows little (0.01–0.15), while Sentinel-2 NDMI/NDVI depart from the stable
 control 4–6 months before the July reference date (skill 0.42–0.65) — but with an **annual**
 reference this partly reflects disturbances early in the year, not a true lead time.
+
+![Positive control: CYGNSS vs soil moisture](docs/figures/phase1b/fig4b_positive_control.png)
+
+The expectation (wetter soil → higher L-band reflectivity, weaker under canopy) was fixed
+before the test; no parameters were tuned to it (`gnssr/control_1b.py`). Caveat: CYGNSS is lower
+than expected in early 2019 in both groups (possibly calibration), and ERA5-Land at ~9 km is
+itself only an approximate reference.
 
 ![Phase 1b epoch curves](docs/figures/phase1b/fig1b_epoch.png)
 
@@ -217,7 +229,7 @@ Mediterranean woodland (sparse canopy, soil background), and the reference is an
 ### What this means for the argument
 
 CYGNSS shows that GNSS-R *can* be processed per specular point at 5 km scale over Europe's
-southern forests, but at this sampling density and with a 25 km-class footprint mixed with
+southern forests and recovers the expected soil-moisture signal, even under canopy, but at this sampling density and with a 25 km-class footprint mixed with
 soil, it does not resolve stress in a few percent of the forest area. Together with Phase 1
 (C-band sees structure, not water; coarse radiometer L-band mixes soil and vegetation), this
 points to what HydroGNSS-type missions must deliver: **denser, higher-resolution L-band
