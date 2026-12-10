@@ -135,6 +135,98 @@ earlier, and by how many months?** Does this differ between broadleaf and conife
 - FCCL includes salvage/sanitary logging; the "loss month" can lag the physiological
   death of trees.
 
+## Phase 1b – CYGNSS feasibility (southern Iberia)
+
+> A small feasibility test, not a finished study. Question: does **L-band GNSS
+> reflectometry (CYGNSS)** over forest disturbed during the 2022–23 Iberian drought evolve
+> differently from stable forest, and earlier than Sentinel-1 (C-band) and Sentinel-2?
+> Hessen lies outside CYGNSS coverage (±38°), so the test uses southern Iberia
+> (36.0–37.8° N, 7.6–3.0° W). Code: `src/drought_radar/gnssr/`; the Phase 1 results are unchanged.
+
+**Result: no robust CYGNSS early signal.** Damaged 5 km cells show a weak, not significant
+early-warning skill of **0.07 [−0.01–0.15]** (hits ≥ 3 months ahead 12 % vs. false alarms 5 %).
+Sentinel-1 again shows little (0.01–0.15), while Sentinel-2 NDMI/NDVI depart from the stable
+control 4–6 months before the July reference date (skill 0.42–0.65) — but with an **annual**
+reference this partly reflects disturbances early in the year, not a true lead time.
+
+![Phase 1b epoch curves](docs/figures/phase1b/fig1b_epoch.png)
+
+| Unit | Signal | Hit / false alarm (≥ 3 months ahead) | Skill [95 % CI] |
+|---|---|---|---|
+| 5 km cells (n = 100 / 131) | CYGNSS reflectivity | 12 % / 5 % | 0.07 [−0.01–0.15] |
+| 5 km cells | ERA5-Land soil moisture | 15 % / 13 % | 0.02 [−0.08–0.12] |
+| Conifer points (125 / 125) | S2 NDMI | 74 % / 10 % | 0.65 [0.54–0.76] |
+| | S2 NDVI | 70 % / 7 % | 0.62 [0.54–0.72] |
+| | S1 VH | 21 % / 6 % | 0.15 [0.07–0.24] |
+| | S1 VV | 13 % / 8 % | 0.05 [−0.03–0.14] |
+| Broadleaf points (125 / 125) | S2 NDMI | 57 % / 14 % | 0.42 [0.30–0.53] |
+| | S2 NDVI | 58 % / 8 % | 0.50 [0.39–0.61] |
+| | S1 VH / VV | 10–13 % / 9–10 % | 0.01–0.02 [≈ −0.07–0.12] |
+
+| | |
+|---|---|
+| ![Map](docs/figures/phase1b/fig2b_map.png) | ![Comparison with Hessen](docs/figures/phase1b/fig3b_compare_hessen.png) |
+
+**What is similar to Hessen:** optical moisture/greenness leads, C-band backscatter barely
+responds before disturbance. **What differs:** NDVI reacts as early as NDMI in the open
+Mediterranean woodland (sparse canopy, soil background), and the reference is annual.
+
+### Data and processing
+
+| Data | Access | Volume / time |
+|---|---|---|
+| CYGNSS L1 v3.2 (`reflectivity_peak`, incidence angle, Rx gain, SNR, quality and coherency flags) | NASA PO.DAAC via **OPeNDAP/DAP4 subsetting** (full files ≈ 9 GB/day): coarse `sp_lat/lon` (stride 10) → only passes over the area | every 2nd day 2019–2023, 7,072 granules, ≈ 4.8 GB transferred, 160 MB stored, ≈ 70 min (12 parallel requests) |
+| EFDA v2.1.1 (Viana-Soto & Senf 2024) | Zenodo, `spain.zip` | 5.5 GB download, 4 layers used |
+| Sentinel-1 GRD (asc. track 74), Sentinel-2 L2A | openEO/CDSE, 2 packages each (2020–21, 2022–23) | ≈ 5 MB results, ≈ 3 h server time |
+| ERA5-Land monthly 1991–2023 | CDS | ≈ 5 MB |
+
+- **Effective reflectivity** Γ (peak of the DDM; antenna gain, ranges and EIRP corrected in L1 v3.2;
+  cf. Chew & Small 2018), filtered for Γ > 0, incidence ≤ 65°, Rx gain ≥ 0 dBi and instrument/calibration
+  quality bits (no SNR filter: it removes the attenuated signals over dense canopy). Linear
+  incidence-angle correction, then the median per 5 km cell in a **3-month moving window**
+  (single months were too sparse with every-2nd-day sampling).
+- **Water:** inland water (reservoirs) dominates GNSS-R. JRC Global Surface Water could not be
+  integrated in time; proxy: cells with baseline Γ above the 95th percentile or > 20 % coherent
+  returns are excluded (28 cells).
+- **Cells:** 5 km (≈ the CYGNSS land footprint along-track and enough observations per cell);
+  forest ≥ 30 %; damaged = top 15 % damage share (≥ 1.8 % of forest disturbed 2022/23),
+  stable = < 0.2 % damage and < 2 % other disturbance 2015–2023.
+- **Points:** 3 × 3 homogeneous 30 m window, ≥ 300 m spacing, inside Sentinel-1 track 74,
+  leaf type purity ≥ 70 % (Copernicus HRL), 125 per class × leaf type.
+- Same control-normalised z-scores, epoch analysis, first detection (|z| ≥ 2, 2 months) and
+  spatial block bootstrap as Phase 1 (functions imported from `drought_radar.analysis`).
+  Baselines: 2019–2021 (cells), 2020–2021 (points).
+
+### Deviations from Phase 1 and limitations
+
+- **Annual reference.** EFDA gives years only; the loss month is set to July of the
+  disturbance year (±6 months uncertainty). "≥ 3 months ahead" is therefore not a true lead
+  time here; only the *relative* behaviour of the sensors is comparable.
+- **No drought agent.** EFDA attributes all 2022/23 disturbances in the area to *fire* or
+  *harvest* — none to wind/bark beetle or mixed. "Damaged" therefore means **non-fire
+  disturbance**, which includes regular harvest and salvage logging, not only drought dieback.
+- **Resolution and dilution.** Damage covers only ~2 % of forest even in the "damaged" cells;
+  a 5 km CYGNSS cell mostly sees intact forest, soil and other land cover.
+- **Specular-point density.** Every 2nd day, 5 km cells: ≈ 74 valid observations per cell in
+  2019–2021; monthly values needed a 3-month window.
+- **Soil moisture confound.** Over open Mediterranean woodland, L-band reflectivity is dominated
+  by soil moisture and roughness, not by vegetation water.
+- Mediterranean evergreen oak/pine woodland ≠ Central European beech/spruce forest.
+- **HydroGNSS:** no access found on this machine (no registration was made) — not tested.
+
+### What this means for the argument
+
+CYGNSS shows that GNSS-R *can* be processed per specular point at 5 km scale over Europe's
+southern forests, but at this sampling density and with a 25 km-class footprint mixed with
+soil, it does not resolve stress in a few percent of the forest area. Together with Phase 1
+(C-band sees structure, not water; coarse radiometer L-band mixes soil and vegetation), this
+points to what HydroGNSS-type missions must deliver: **denser, higher-resolution L-band
+reflectivity with separation of soil and vegetation contributions** — the research gap of FROND.
+
+Additional references: Chew, C. & Small, E. (2018), *GRL* 45, 4049–4057; Viana-Soto, A. & Senf, C.
+(2024), European Forest Disturbance Atlas, DOI 10.5281/zenodo.13333034 (CC BY 4.0);
+CYGNSS L1 v3.2, PO.DAAC, DOI 10.5067/CYGNS-L1X32.
+
 ## Phase 2 – Practical maps for forest management
 
 Monthly NDMI/NDVI maps and statistics per district (Landkreis), 2017–2026, later served

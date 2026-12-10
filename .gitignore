@@ -22,3 +22,4 @@ __pycache__/
 *.egg-info/
 logs_*.txt
 ZUSAMMENFASSUNG_PHD.md
+data/phase1b/
