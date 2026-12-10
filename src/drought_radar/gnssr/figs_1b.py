@@ -117,7 +117,7 @@ def fig_compare():
         ax.set_title(title)
     axes[0].set_ylabel("Early-warning skill ± 95 % CI")
     axes[0].legend(frameon=False, fontsize=8)
-    fig.suptitle("Same method, two forests: what is similar, what differs", fontsize=10)
+    fig.suptitle("Early-warning skill with the same method: Hessen vs southern Iberia", fontsize=10)
     fig.tight_layout()
     fig.savefig(OUT_1B / "fig3b_compare_hessen.png", dpi=200)
     plt.close(fig)

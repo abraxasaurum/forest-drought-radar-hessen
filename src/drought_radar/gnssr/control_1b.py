@@ -81,8 +81,8 @@ def main():
     ax.set_xlabel("per-cell correlation (monthly anomalies)")
     ax.set_title("Per 5 km cell", fontsize=10)
     ax.legend(frameon=False, fontsize=8)
-    fig.suptitle("Positive control: CYGNSS reflectivity follows soil moisture (expected physics), "
-                 "attenuated under forest canopy", fontsize=10)
+    fig.suptitle("Positive control: CYGNSS reflectivity vs ERA5-Land soil moisture, monthly anomalies 2019–2023; "
+                 "weaker under forest canopy", fontsize=10)
     fig.tight_layout()
     fig.savefig(OUT_1B / "fig4b_positive_control.png", dpi=200)
     plt.close(fig)
