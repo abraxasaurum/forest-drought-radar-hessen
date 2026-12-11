@@ -7,7 +7,12 @@ server-side with [openEO on the Copernicus Data Space Ecosystem](https://dataspa
 
 > Status (Dec 2026): Phase 1 complete on real data (1,747 points), including the
 > morning–evening (diurnal) Sentinel-1 comparison. Phase 1b: a CYGNSS (GNSS-R) side test in
-> southern Iberia, see [below](#phase-1b--cygnss-feasibility-southern-iberia). Phase 2 (district maps, PostGIS) in preparation.
+> southern Iberia, see [below](#phase-1b--cygnss-feasibility-southern-iberia). Phase 2 (district
+> maps, PostGIS) is a future application and not part of the results here.
+>
+> - **Phase 1 (Hessen):** early-detection study against drought-related canopy loss.
+> - **Phase 1b (southern Iberia):** GNSS-R feasibility test; the reference there includes harvest
+>   and fire, so it tests the response to major disturbances, not drought mortality.
 
 ## Key result
 
@@ -31,6 +36,9 @@ points; 95 % CI from a spatial block bootstrap (10 km blocks):
 | S1 VH/VV | 5 % / 5 % | 0.00 [−0.03–0.03] | 10 % / 4 % | 0.06 [0.02–0.09] |
 | S1 VH morning−evening | 19 % / 6 % | 0.13 [0.08–0.17] | 17 % / 5 % | 0.12 [0.06–0.18] |
 | S1 VV morning−evening | 19 % / 7 % | 0.11 [0.07–0.15] | 19 % / 6 % | 0.13 [0.07–0.19] |
+
+Skill = hit rate − false-alarm rate (Youden-type index); not to be confused with the ROC-AUC of
+the random forest below.
 
 The ranking is **robust**: NDMI has the highest skill in all 27 analysis variants
 (threshold z = −1.5/−2/−2.5 × persistence 1/2/3 months × S1 baseline 2016/2017/2016–17;
@@ -168,13 +176,19 @@ monthly anomalies of CYGNSS reflectivity with ERA5-Land soil moisture (0–7 cm)
 
 ![Positive control: CYGNSS vs soil moisture](docs/figures/phase1b/fig4b_positive_control.png)
 
-The chain works, and the forest attenuation shows up as expected. Two caveats: CYGNSS is low in
+The positive correlations are consistent with CYGNSS sensitivity to soil-moisture variability. The
+weaker relationship over forest is compatible with vegetation attenuation, but differences in
+surface conditions and the coarse ERA5-Land reference prevent attributing it uniquely to the
+canopy. Two caveats: CYGNSS is low in
 early 2019 in both groups (possibly calibration), and ERA5-Land (~9 km) is a rough reference itself.
 
-**2. Early warning: nothing robust from CYGNSS.** Damaged cells reach an early-warning skill of
-0.07 [−0.13–0.33] (28 % hits at least 3 months ahead, 21 % false alarms), which is not different
-from zero. Only 29 damaged and 39 stable forest cells have enough CYGNSS data (see coverage
-below), so the interval is wide. Sentinel-1 is weak again (0.01–0.15). Sentinel-2 NDMI and NDVI drop 4–6 months before
+**2. Early warning.** No statistically robust early-warning signal was detected under the available
+spatial, temporal and sampling conditions (29 damaged / 39 stable cells, CI includes zero). The
+CYGNSS skill is 0.07 [−0.13–0.33] (28 % hits at least 3 months ahead, 21 % false alarms). This is
+not evidence that GNSS-R cannot provide an early signal in general: few cells have enough data
+(see coverage below), and the interval is wide enough to include a moderate skill.
+
+Sentinel-1 is weak again (0.01–0.15). Sentinel-2 NDMI and NDVI drop 4–6 months before
 the July reference date (skill 0.42–0.65). Because the reference here is annual, part of that
 "lead" is simply disturbance that happened earlier in the year, so only the ranking of sensors
 can be compared with Hessen, not the lead times.
@@ -201,8 +215,8 @@ Compared with Hessen, the order is the same: optical first, C-band backscatter b
 One difference: in the open Mediterranean woodland NDVI reacts as early as NDMI, probably
 because soil and understorey make up much of the pixel.
 
-**3. After the disturbance: CYGNSS does see it.** As a second check I used the 2022/23 forest
-fires, which are large and abrupt. Expectation, set before looking at the data: once the canopy
+**3. After the disturbance: reflectivity rises.** The 2022/23 forest fires, which are large and
+abrupt, serve as a positive control for major post-disturbance signal changes. Expectation, set before looking at the data: once the canopy
 is gone, less vegetation attenuates the signal, so reflectivity should rise relative to the
 control. I compared the mean z-score 1–12 months after the reference date with months −24 to −13:
 
@@ -213,10 +227,10 @@ control. I compared the mean z-score 1–12 months after the reference date with
 
 ![Fire control](docs/figures/phase1b/fig5b_fire_control.png)
 
-So the reflectivity goes up after canopy loss, for fire and for the (mostly harvest) non-fire
-disturbance alike, while the stable cells barely change (+0.07 to +0.09 z). CYGNSS registers
-the structural change once it has happened, but not the stress before it, which is the same
-pattern as Sentinel-1 in Hessen.
+Reflectivity goes up after fire and after the (mostly harvest) non-fire disturbance alike, while
+the stable cells barely change (+0.07 to +0.09 z). The increase is consistent with a response to
+major disturbance; contributions of canopy loss and altered soil-surface properties (roughness,
+moisture, ash) cannot be separated here.
 
 ### Data and processing
 
@@ -233,8 +247,9 @@ pattern as Sentinel-1 in Hessen.
   SNR threshold because it removed mostly the weak returns over dense canopy (46 % of the
   specular points remain). Linear incidence-angle correction, then the median per 5 km cell over
   a 3-month moving window; single months had too few points with every-second-day sampling.
-- Water: reservoirs give strong coherent reflections. JRC Global Surface Water was not added in
-  time; instead I dropped cells with more than 20 % coherent returns or a 2019–21 median above
+  The 5-km grid is the aggregation and analysis scale, not the native spatial resolution of
+  CYGNSS observations.
+- Water: reservoirs give strong coherent reflections. As a provisional mask I dropped cells with more than 20 % coherent returns or a 2019–21 median above
   the 95th percentile of their group.
 - Cells: 5 km grid in EPSG:3035, forest ≥ 30 %, CYGNSS values in at least 36 of 60 months.
   Damaged = top 15 % of disturbed share (at least 2.3 % of the forest disturbed in 2022/23);
@@ -259,6 +274,8 @@ pattern as Sentinel-1 in Hessen.
 - Even in damaged cells only about 2 % of the forest is disturbed. A 5 km cell mostly contains
   intact forest, soil and other land cover, and CYGNSS reflectivity over land is dominated by
   soil moisture and roughness.
+- Open point: the water mask is heuristic and provisional (it uses the CYGNSS signal itself, no
+  external water map); JRC Global Surface Water is planned.
 - Every second day only, and usable data only south of about 37.5° N; 29 damaged and 39
   stable cells in the early-warning test.
 - A first version of this analysis counted cells without any CYGNSS data as "not detected";
@@ -269,8 +286,8 @@ pattern as Sentinel-1 in Hessen.
 ### Takeaway
 
 I can process CYGNSS from L1 to a gridded, quality-controlled reflectivity product, and it
-behaves physically: it follows soil moisture, weaker under canopy, and it rises after canopy
-loss. At this sampling and resolution it does not show stress before the disturbance. Separating the
+behaves plausibly: it correlates with soil moisture, less so over forest, and it rises after major
+disturbance. At this sampling and analysis scale I found no robust signal before the disturbance. Separating the
 vegetation part of the L-band signal from the soil part, at higher resolution, is what would be
 needed, which is the question HydroGNSS and FROND address.
 
@@ -279,9 +296,16 @@ reflections: comparison of CYGNSS reflectivity to SMAP soil moisture, *GRL* 45, 
 Viana-Soto, A. & Senf, C. (2024), European Forest Disturbance Atlas, doi:10.5281/zenodo.13333034
 (CC BY 4.0); CYGNSS Level 1 Science Data Record v3.2, PO.DAAC, doi:10.5067/CYGNS-L1X32.
 
-## Phase 2 – Practical maps for forest management
+## Next steps
 
-Monthly NDMI/NDVI maps and statistics per district (Landkreis), 2017–2026, later served
+- SNR-threshold sensitivity of the CYGNSS results (Phase 1b currently uses no threshold)
+- Within-region comparison / leave-one-region-out for the conifer control in Hessen (Phase 1)
+- JRC Global Surface Water mask instead of the heuristic one
+- HydroGNSS over Central Europe, once data access is available
+
+## Phase 2 – Practical maps for forest management (future application)
+
+Planned: monthly NDMI/NDVI maps and statistics per district (Landkreis), 2017–2026, later served
 from PostGIS (`drought_radar.s2_openeo zonal|raster`).
 
 ## Usage
