@@ -8,7 +8,7 @@ openeo:
   backend: https://openeo.dataspace.copernicus.eu
 
 # ---------------------------------------------------------------------------
-# Phase 1 (Aalborg / FROND): Zeigt Radar Trockenstress früher als optisch?
+# Phase 1: Zeigt Radar Trockenstress früher als optisch?
 # Punkt-Zeitreihen geschädigt vs. stabil, Laub vs. Nadel
 # ---------------------------------------------------------------------------
 phase1:
@@ -56,7 +56,7 @@ phase1:
     rf_lead_months: [3, 6, 12]      # Vorhersage x Monate vor dem Schaden
 
 # ---------------------------------------------------------------------------
-# Phase 2 (HessenForst): Karten & Kennzahlen je Landkreis
+# Phase 2: Karten & Kennzahlen je Landkreis
 # ---------------------------------------------------------------------------
 period:
   start: "2017-04-01"

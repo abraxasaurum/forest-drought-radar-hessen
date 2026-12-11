@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Phase 1 (Aalborg/FROND) – kompletter Ablauf. Einzelne Schritte lassen sich
+# Phase 1 – kompletter Ablauf. Einzelne Schritte lassen sich
 # auch direkt aufrufen; jeder Schritt überspringt/überschreibt nur seine Ausgabe.
 #
 #   bash scripts/run_phase1.sh test   # Mini-Testlauf: 20 Punkte, 3 Monate (wenige Credits)

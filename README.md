@@ -7,8 +7,9 @@ server-side with [openEO on the Copernicus Data Space Ecosystem](https://dataspa
 
 > Status (Dec 2026): Phase 1 complete on real data (1,747 points), including the
 > morning–evening (diurnal) Sentinel-1 comparison. Phase 1b: a CYGNSS (GNSS-R) side test in
-> southern Iberia, see [below](#phase-1b--cygnss-feasibility-southern-iberia). Phase 2 (district
-> maps, PostGIS) is a future application and not part of the results here.
+> southern Iberia, see [below](#phase-1b--cygnss-feasibility-southern-iberia). Phase 2: a
+> proof-of-concept [damage map service](#phase-2--forest-damage-map-service-for-hessen-proof-of-concept)
+> (PostGIS, GeoServer, QGIS).
 >
 > - **Phase 1 (Hessen):** early-detection study against drought-related canopy loss.
 > - **Phase 1b (southern Iberia):** GNSS-R feasibility test; the reference there includes harvest
@@ -303,10 +304,79 @@ Viana-Soto, A. & Senf, C. (2024), European Forest Disturbance Atlas, doi:10.5281
 - JRC Global Surface Water mask instead of the heuristic one
 - HydroGNSS over Central Europe, once data access is available
 
-## Phase 2 – Practical maps for forest management (future application)
+## Phase 2 – Forest damage map service for Hessen (proof of concept)
 
-Planned: monthly NDMI/NDVI maps and statistics per district (Landkreis), 2017–2026, later served
-from PostGIS (`drought_radar.s2_openeo zonal|raster`).
+The DLR canopy-loss data as a map service that opens in a normal GIS: a 10 m raster with the year
+of canopy loss, district statistics in PostGIS, WMS/WFS from GeoServer and a ready QGIS project.
+It runs locally with Docker Compose. It is a proof of concept, not an operational service.
+
+![Damage map in QGIS, served as WMS](docs/figures/phase2/qgis_wms_hessen.png)
+
+*QGIS project with the WMS raster (year of canopy loss) and district borders with the share of
+forest lost since September 2017. Data: DLR FCCL (CC BY 4.0), © GeoBasis-DE / BKG (dl-de/by-2-0);
+background © OpenStreetMap contributors.*
+
+<details><summary>Detail at 10 m, north of Dillenburg</summary>
+
+![Detail view](docs/figures/phase2/qgis_wms_detail.png)
+
+</details>
+
+### Results
+
+Of 866,100 ha of forest in Hessen, 72,500 ha (8.4 %) show consistent canopy loss between September
+2017 and October 2025. The peak was 2020 (22,200 ha); by 2024 it had dropped to 2,000 ha.
+
+| Rank | District | Forest (ha) | Canopy loss (ha) | Share of forest | Peak year |
+|---|---|---|---|---|---|
+| 1 | Hochtaunuskreis | 24,758 | 3,842 | 15.5 % | 2020 |
+| 2 | Hersfeld-Rotenburg | 51,779 | 7,458 | 14.4 % | 2020 |
+| 3 | Kassel (district) | 51,313 | 6,904 | 13.5 % | 2019 |
+| 4 | Werra-Meißner-Kreis | 45,929 | 5,743 | 12.5 % | 2020 |
+| 5 | Lahn-Dill-Kreis | 54,103 | 6,389 | 11.8 % | 2020 |
+
+### Components
+
+| Part | File |
+|---|---|
+| Raster (Cloud Optimized GeoTIFF) and district statistics | `src/drought_radar/phase2/products.py` |
+| PostGIS schema, data, views (annual loss, trend, ranking) | `deploy/sql/` |
+| Example queries: ranking, trend, last 12 months, distance search | `deploy/queries.sql` |
+| GeoServer layers and styles, published through the REST API | `deploy/geoserver/` |
+| QGIS project | `deploy/qgis/waldschaden_hessen.qgz` |
+| Short user guide for forestry staff (German) | [`docs/Anleitung_Forstamt.md`](docs/Anleitung_Forstamt.md) |
+
+### Run it
+
+Needs Docker with Compose, and QGIS for the project file. The raster (18 MB) is attached to the
+[release](https://github.com/abraxasaurum/forest-drought-radar-hessen/releases/tag/phase2-v1.0).
+
+```bash
+git clone https://github.com/abraxasaurum/forest-drought-radar-hessen.git
+cd forest-drought-radar-hessen
+curl -fL --create-dirs -o outputs/phase2/forest_status_hessen.tif \
+  https://github.com/abraxasaurum/forest-drought-radar-hessen/releases/download/phase2-v1.0/forest_status_hessen.tif
+cp .env.example .env                 # then set your own passwords in .env
+docker compose up -d                 # first start takes a few minutes
+docker compose logs publish          # should end with both layers "ok"
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" forest' < deploy/queries.sql
+```
+
+Then open `deploy/qgis/waldschaden_hessen.qgz` in QGIS, or add the WMS
+`http://localhost:8080/geoserver/forest/wms` to any GIS. Database and GeoServer listen on
+localhost only. `docker compose down -v` removes everything again.
+
+### Notes and limits
+
+- **Cause unknown:** canopy loss includes bark beetle, storm, drought and planned harvest.
+- **What counts as loss:** only pixels that the DLR mask marks as consistent loss. 2017 and 2025
+  are incomplete years.
+- **Units:** the statistics use districts (Landkreise) because I found no openly available
+  boundaries of the forest offices (Forstämter). The units can be switched to Forstamt boundaries
+  by replacing the polygon layer and recomputing the statistics.
+- **Other databases:** the SQL is largely portable (window functions, common table expressions).
+  For Oracle Spatial it would have to be adapted: geometry type `SDO_GEOMETRY`, spatial functions
+  and some PostgreSQL syntax. I have not tested it there.
 
 ## Usage
 

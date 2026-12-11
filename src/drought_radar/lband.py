@@ -1,4 +1,4 @@
-"""L-Band-Vergleich (VODCA v2 L-VOD, 0,25°) – Brücke zu FROND / HydroGNSS.
+"""L-Band-Vergleich (VODCA v2 L-VOD, 0,25°) – Brücke zu GNSS-R / HydroGNSS.
 
 Fragen:
  (a) Zeigt L-Band-VOD über Hessens Wald die Dürre 2018–2020 – und früher/stärker
