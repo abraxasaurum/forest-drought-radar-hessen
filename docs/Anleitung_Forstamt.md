@@ -31,7 +31,8 @@ In der Übersicht erscheint die Heatmap, ab einem Maßstab von etwa 1:200.000 da
 Im genauen Raster (10 m) bedeuten die Farben:
 
 - **Hellgrün:** Wald ohne dauerhaften Kronenverlust.
-- **Gelb bis Dunkelrot:** Jahr des Kronenverlusts, von hell (2017/2018) bis dunkel (2025).
+- **Hellblau bis Dunkelviolett:** Jahr des Kronenverlusts, von hell (2017) bis dunkel (2025).
+  Dunkel heißt hier später, nicht stärker. Nur Gelb- und Rottöne stehen für das Ausmaß.
 - **Landkreise:** Die Beschriftung nennt den Anteil der Waldfläche, der seit September 2017
   verloren ging. Für den direkten Vergleich den Layer „Kreise: Kronenverlust in %
   (Flächenfarbe)“ einschalten: Je kräftiger das Rot, desto größer der Anteil. Ein Klick mit dem Abfragewerkzeug (i) zeigt die Zahlen des Kreises.

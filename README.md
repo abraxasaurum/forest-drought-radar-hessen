@@ -318,11 +318,10 @@ district totals. Cells with less than 10 ha of forest are left blank. Zooming in
 switches to the 10 m raster with the year of loss. Data: DLR FCCL (CC BY 4.0), © GeoBasis-DE / BKG (dl-de/by-2-0);
 background © OpenStreetMap contributors.*
 
-<details><summary>Detail at 10 m, north of Dillenburg</summary>
-
 ![Detail view](docs/figures/phase2/qgis_wms_detail.png)
 
-</details>
+*Zoomed in north of Dillenburg: year of canopy loss at 10 m, light blue (2017) to dark violet
+(2025). Darker means later, not worse; only the yellow-to-red colours show the amount of loss.*
 
 ### Results
 
