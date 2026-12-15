@@ -307,13 +307,15 @@ Viana-Soto, A. & Senf, C. (2024), European Forest Disturbance Atlas, doi:10.5281
 ## Phase 2 – Forest damage map service for Hessen (proof of concept)
 
 The DLR canopy-loss data as a map service that opens in a normal GIS: a 10 m raster with the year
-of canopy loss, district statistics in PostGIS, WMS/WFS from GeoServer and a ready QGIS project.
+of canopy loss, a 1 km heat map of the hardest-hit areas, district statistics in PostGIS, WMS/WFS
+from GeoServer and a ready QGIS project.
 It runs locally with Docker Compose. It is a proof of concept, not an operational service.
 
 ![Damage map in QGIS, served as WMS](docs/figures/phase2/qgis_wms_hessen.png)
 
-*QGIS project with the WMS raster (year of canopy loss) and district borders with the share of
-forest lost since September 2017. Data: DLR FCCL (CC BY 4.0), © GeoBasis-DE / BKG (dl-de/by-2-0);
+*Share of forest lost per 1 km cell, September 2017 to October 2025, with district borders and
+district totals. Cells with less than 10 ha of forest are left blank. Zooming in past 1:200,000
+switches to the 10 m raster with the year of loss. Data: DLR FCCL (CC BY 4.0), © GeoBasis-DE / BKG (dl-de/by-2-0);
 background © OpenStreetMap contributors.*
 
 <details><summary>Detail at 10 m, north of Dillenburg</summary>
@@ -340,6 +342,7 @@ Of 866,100 ha of forest in Hessen, 72,500 ha (8.4 %) show consistent canopy loss
 | Part | File |
 |---|---|
 | Raster (Cloud Optimized GeoTIFF) and district statistics | `src/drought_radar/phase2/products.py` |
+| Heat map, share of forest lost per 1 km cell | `src/drought_radar/phase2/density.py` |
 | PostGIS schema, data, views (annual loss, trend, ranking) | `deploy/sql/` |
 | Example queries: ranking, trend, last 12 months, distance search | `deploy/queries.sql` |
 | GeoServer layers and styles, published through the REST API | `deploy/geoserver/` |
@@ -358,7 +361,7 @@ curl -fL --create-dirs -o outputs/phase2/forest_status_hessen.tif \
   https://github.com/abraxasaurum/forest-drought-radar-hessen/releases/download/phase2-v1.0/forest_status_hessen.tif
 cp .env.example .env                 # then set your own passwords in .env
 docker compose up -d                 # first start takes a few minutes
-docker compose logs publish          # should end with both layers "ok"
+docker compose logs publish          # should end with three layers "ok" and 26 districts
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" forest' < deploy/queries.sql
 ```
 

@@ -16,11 +16,19 @@ Voraussetzung: Der Kartendienst ist gestartet (siehe README, „Run it“).
    mit Hintergrundkarte, Schadensraster und Landkreisen.
 2. **In einem anderen GIS (ArcGIS, ein anderes QGIS-Projekt):** einen WMS-Dienst hinzufügen,
    Adresse `http://localhost:8080/geoserver/forest/wms`. Die Layer heißen `forest_status`
-   (Raster) und `district_summary` (Landkreise).
+   (Raster, 10 m), `loss_share` (Heatmap, 1 km) und `district_summary` (Landkreise).
 3. **Als Tabelle:** Der WFS-Dienst unter derselben Adresse (`…/forest/wfs`) liefert die
    Kreiswerte, die sich in Excel oder LibreOffice weiterverarbeiten lassen.
 
 ## Lesen der Farben
+
+In der Übersicht erscheint die Heatmap, ab einem Maßstab von etwa 1:200.000 das genaue Raster.
+
+- **Heatmap (Übersicht):** Anteil der Waldfläche, der je Quadratkilometer seit September 2017
+  verloren ging, von Hellgrün (unter 2 %) bis Dunkelrot (über 40 %). So sieht man, welche Teile
+  eines Kreises besonders betroffen sind. Felder mit weniger als 10 ha Wald bleiben leer.
+
+Im genauen Raster (10 m) bedeuten die Farben:
 
 - **Hellgrün:** Wald ohne dauerhaften Kronenverlust.
 - **Gelb bis Dunkelrot:** Jahr des Kronenverlusts, von hell (2017/2018) bis dunkel (2025).
@@ -43,7 +51,7 @@ Voraussetzung: Der Kartendienst ist gestartet (siehe README, „Run it“).
 
 Gibt das DLR eine neue Version heraus, müssen die
 Rasterdaten neu geladen (`python -m drought_radar.fccl`) und die Auswertung neu gestartet werden
-(`python -m drought_radar.phase2.products all`, danach `python -m drought_radar.phase2.sql_export`
+(`python -m drought_radar.phase2.products all`, danach `python -m drought_radar.phase2.density`, `python -m drought_radar.phase2.sql_export`
 und die Datenbank neu aufsetzen). Die Adressen der Dienste bleiben gleich.
 
 Daten: DLR Forest Canopy Cover Loss (Thonfeld et al. 2026, doi:10.15489/ef9wwc5sff75, CC BY 4.0);

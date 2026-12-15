@@ -14,7 +14,7 @@ from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsFillSymb
                        QgsProject, QgsRasterLayer, QgsReferencedRectangle, QgsRendererRange,
                        QgsSingleSymbolRenderer, QgsTextFormat, QgsVectorLayer,
                        QgsVectorLayerSimpleLabeling)
-from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtGui import QColor, QFont
 
 GS = "http://localhost:8080/geoserver/forest"
 OUT = Path(__file__).with_name("waldschaden_hessen.qgz")
@@ -27,10 +27,12 @@ prj.setTitle("Waldschäden Hessen – Kronenverlust 2017–2025 (DLR FCCL)")
 
 osm = QgsRasterLayer("type=xyz&url=https://tile.openstreetmap.org/{z}/{x}/{y}.png&zmax=19&zmin=0",
                      "OpenStreetMap", "wms")
-wms = QgsRasterLayer(
-    f"contextualWMSLegend=0&crs=EPSG:25832&dpiMode=7&format=image/png&layers=forest_status"
-    f"&styles=&transparent=true&url={GS}/wms",
-    "Kronenverlust nach Jahr (10 m, WMS)", "wms")
+
+
+def wms_layer(layer, title):
+    return QgsRasterLayer(
+        f"contextualWMSLegend=0&crs=EPSG:25832&dpiMode=7&format=image/png&layers={layer}"
+        f"&styles=&transparent=true&url={GS}/wms", title, "wms")
 
 
 def districts(name):
@@ -39,10 +41,12 @@ def districts(name):
         f"typename='forest:district_summary' url='{GS}/wfs' version='2.0.0'", name, "WFS")
 
 
+wms = wms_layer("forest_status", "Kronenverlust nach Jahr (10 m, WMS)")
+heat = wms_layer("loss_share", "Heatmap: verlorene Waldfläche je km² (WMS)")
 outline = districts("Kreise: Grenzen und Kronenverlust in %")
 share = districts("Kreise: Kronenverlust in % (Flächenfarbe)")
 
-for lyr in (osm, wms, outline, share):
+for lyr in (osm, wms, heat, outline, share):
     if not lyr.isValid():
         sys.exit(f"layer not valid: {lyr.name()} – is docker compose up?")
 
@@ -63,6 +67,7 @@ pal = QgsPalLayerSettings()
 pal.fieldName = "concat(district, '\\n', format_number(loss_pct_forest, 1), ' %')"
 pal.isExpression = True
 fmt = QgsTextFormat()
+fmt.setFont(QFont("Open Sans"))      # ships with QGIS on every platform
 fmt.setSize(8)
 fmt.buffer().setEnabled(True)
 fmt.buffer().setColor(QColor("white"))
@@ -71,10 +76,15 @@ outline.setLabeling(QgsVectorLayerSimpleLabeling(pal))
 outline.setLabelsEnabled(True)
 
 root = prj.layerTreeRoot()            # top to bottom
-for lyr in (outline, share, wms, osm):
+for lyr in (outline, share, heat, wms, osm):
     prj.addMapLayer(lyr, False)
     root.addLayer(lyr)
 root.findLayer(share.id()).setItemVisibilityChecked(False)   # switch on for the comparison of districts
+# overview first: the heat map hides beyond 1:200,000 and the 10 m raster takes over
+heat.setScaleBasedVisibility(True)
+heat.setMaximumScale(200_000)
+wms.setScaleBasedVisibility(True)
+wms.setMinimumScale(200_000)
 prj.viewSettings().setDefaultViewExtent(QgsReferencedRectangle(outline.extent(), outline.crs()))
 prj.write(str(OUT))
 print(f"written {OUT}")

@@ -5,6 +5,7 @@ data/processed/*
 outputs/**/*
 !**/.gitkeep
 *.tif
+!deploy/geoserver/data/*.tif
 *.nc
 *.zarr/
 

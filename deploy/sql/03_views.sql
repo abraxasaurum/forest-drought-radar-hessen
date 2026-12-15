@@ -36,7 +36,7 @@ peak AS (
     SELECT DISTINCT ON (ags) ags, year AS peak_year, loss_ha AS peak_year_ha
     FROM forest.loss_annual
     ORDER BY ags, loss_ha DESC)
-SELECT d.ags, d.name AS district, d.type, d.area_ha, d.forest_ha,
+SELECT d.ags AS fid, d.ags, d.name AS district, d.type, d.area_ha, d.forest_ha,
        round(100 * d.forest_ha / d.area_ha, 1)              AS forest_pct,
        coalesce(t.loss_total_ha, 0)                          AS loss_total_ha,
        round(100 * coalesce(t.loss_total_ha, 0) / d.forest_ha, 2) AS loss_pct_forest,
@@ -47,3 +47,17 @@ SELECT d.ags, d.name AS district, d.type, d.area_ha, d.forest_ha,
 FROM forest.district d
 LEFT JOIN tot t USING (ags)
 LEFT JOIN peak pk USING (ags);
+
+-- GeoServer cannot see a primary key on a view. Without one, paged WFS requests (STARTINDEX, the
+-- QGIS default) fail. This table tells it to use fid (= ags) as the
+-- key. GeoServer hides the key column from the attributes, so ags is in the view a second time.
+CREATE TABLE forest.gt_pk_metadata (
+    table_schema varchar(32) NOT NULL,
+    table_name   varchar(32) NOT NULL,
+    pk_column    varchar(32) NOT NULL,
+    pk_column_idx integer,
+    pk_policy    varchar(32),
+    pk_sequence  varchar(64),
+    UNIQUE (table_schema, table_name, pk_column)
+);
+INSERT INTO forest.gt_pk_metadata VALUES ('forest', 'district_summary', 'fid', NULL, 'assigned', NULL);

@@ -31,6 +31,7 @@ services:
       CORS_ENABLED: "true"
     volumes:
       - ./outputs/phase2:/data/phase2:ro
+      - ./deploy/geoserver/data:/data/deploy:ro
       - gsdata:/opt/geoserver_data
     ports:
       - "127.0.0.1:8080:8080"
