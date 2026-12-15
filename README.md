@@ -1,21 +1,31 @@
 # Forest Drought Radar Hessen
 
+Forest damage and drought stress in Hessen (Germany), from open satellite data.
+
+- **Phase 1 – Research:** does radar see drought stress before the forest visibly dies?
+  → [Key result](#phase-1--key-result)
+- **Phase 2 – Map service:** where and when Hessen lost forest canopy, as WMS/WFS with PostGIS,
+  GeoServer and a QGIS project (proof of concept)
+  → [Go to the map service](#phase-2--forest-damage-map-service-for-hessen-proof-of-concept) ·
+  [Kurzanleitung auf Deutsch](docs/Anleitung_Forstamt.md)
+
+![Share of forest lost per square kilometre in Hessen, 2017–2025](docs/figures/phase2/qgis_wms_hessen.png)
+
+*Share of forest lost per km², September 2017 to October 2025, in the QGIS project of Phase 2.
+Data: DLR FCCL (CC BY 4.0), © GeoBasis-DE / BKG (dl-de/by-2-0); background © OpenStreetMap
+contributors.*
+
+> Status (Dec 2026): Phase 1 is complete on real data (1,747 points), including the
+> morning–evening (diurnal) Sentinel-1 comparison; the satellite time series are computed
+> server-side with [openEO on the Copernicus Data Space Ecosystem](https://dataspace.copernicus.eu).
+> Phase 2 runs as a local proof of concept. A side test,
+> [Phase 1b](#phase-1b--cygnss-feasibility-southern-iberia), checks GNSS-R (CYGNSS) in southern
+> Iberia; the reference there includes harvest and fire, so it tests the response to major
+> disturbances, not drought mortality.
+
+## Phase 1 – Key result
+
 **Does radar see drought stress before the forest visibly dies?**
-
-Monitoring forest drought stress in Hessen (Germany) with open Copernicus data, computed
-server-side with [openEO on the Copernicus Data Space Ecosystem](https://dataspace.copernicus.eu).
-
-> Status (Dec 2026): Phase 1 complete on real data (1,747 points), including the
-> morning–evening (diurnal) Sentinel-1 comparison. Phase 1b: a CYGNSS (GNSS-R) side test in
-> southern Iberia, see [below](#phase-1b--cygnss-feasibility-southern-iberia). Phase 2: a
-> proof-of-concept [damage map service](#phase-2--forest-damage-map-service-for-hessen-proof-of-concept)
-> (PostGIS, GeoServer, QGIS).
->
-> - **Phase 1 (Hessen):** early-detection study against drought-related canopy loss.
-> - **Phase 1b (southern Iberia):** GNSS-R feasibility test; the reference there includes harvest
->   and fire, so it tests the response to major disturbances, not drought mortality.
-
-## Key result
 
 **No — C-band radar does not see drought stress earlier than optical data.** Sentinel-1
 backscatter reacts *together with* canopy loss (structural change), not before it. The
@@ -389,6 +399,9 @@ localhost only. `docker compose down -v` removes everything again.
 
 ### Notes and limits
 
+- **Hotspot at the western border:** the dark red block in the north of the Lahn-Dill-Kreis ends at
+  the state border because the map is clipped there. In the DLR data the loss continues on the
+  other side: within 500 m of the border 44 % of the forest is lost in Hessen and 45 % beyond it.
 - **Cause unknown:** canopy loss includes bark beetle, storm, drought and planned harvest.
 - **What counts as loss:** only pixels that the DLR mask marks as consistent loss. 2017 and 2025
   are incomplete years.
