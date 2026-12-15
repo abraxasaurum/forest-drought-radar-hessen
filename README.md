@@ -351,6 +351,8 @@ Of 866,100 ha of forest in Hessen, 72,500 ha (8.4 %) show consistent canopy loss
 As an add-on, the database holds the Sentinel-2 moisture index NDMI per district for May to
 September 2017–2026. It is measured at 40 random points per district in forest without canopy loss
 up to October 2025, so clear-cuts do not affect it (1,040 points, openEO, 156 credits).
+The figure and the numbers below use June to September only: in May, NDMI mostly reflects how early
+the leaves come out (for example the late spring of 2021).
 
 ![NDMI per district and year](docs/figures/phase2/ndmi_districts.png)
 
