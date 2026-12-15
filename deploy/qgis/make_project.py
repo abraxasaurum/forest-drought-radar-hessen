@@ -67,7 +67,7 @@ pal = QgsPalLayerSettings()
 pal.fieldName = "concat(district, '\\n', format_number(loss_pct_forest, 1), ' %')"
 pal.isExpression = True
 fmt = QgsTextFormat()
-fmt.setFont(QFont("Open Sans"))      # ships with QGIS on every platform
+fmt.setFont(QFont("Arial"))          # on Windows by default; QGIS substitutes it elsewhere
 fmt.setSize(8)
 fmt.buffer().setEnabled(True)
 fmt.buffer().setColor(QColor("white"))
