@@ -336,14 +336,33 @@ Of 866,100 ha of forest in Hessen, 72,500 ha (8.4 %) show consistent canopy loss
 | 4 | Werra-Meißner-Kreis | 45,929 | 5,743 | 12.5 % | 2020 |
 | 5 | Lahn-Dill-Kreis | 54,103 | 6,389 | 11.8 % | 2020 |
 
+### Canopy moisture per district (NDMI)
+
+As an add-on, the database holds the Sentinel-2 moisture index NDMI per district for May to
+September 2017–2026. It is measured at 40 random points per district in forest without canopy loss
+up to October 2025, so clear-cuts do not affect it (1,040 points, openEO, 156 credits).
+
+![NDMI per district and year](docs/figures/phase2/ndmi_districts.png)
+
+- **Between districts it is consistent.** Two random halves of the points give similar district
+  differences (r = 0.77). Relative to the rest of Hessen, the northern districts became moister
+  after 2019, while several Rhine-Main districts became drier.
+- **For Hessen as a whole it is not a drought indicator.** The monthly anomaly hardly follows
+  rainfall (DWD, June–September, Spearman ρ = 0.15, p = 0.34, 40 months). The dry summers of 2018
+  and 2022 do not stand out, and 2025 is higher in every month for a reason I have not
+  identified; a sensor or processing effect is possible.
+- **Selection effect:** the points are in forest that survived, so the most stressed stands are
+  missing by design. Differences are small (mostly within ±0.02 NDMI).
+
 ### Components
 
 | Part | File |
 |---|---|
 | Raster (Cloud Optimized GeoTIFF) and district statistics | `src/drought_radar/phase2/products.py` |
 | Heat map, share of forest lost per 1 km cell | `src/drought_radar/phase2/density.py` |
+| NDMI per district: sampling, openEO jobs, figure, checks | `src/drought_radar/phase2/ndmi.py` |
 | PostGIS schema, data, views (annual loss, trend, ranking) | `deploy/sql/` |
-| Example queries: ranking, trend, last 12 months, distance search | `deploy/queries.sql` |
+| Example queries: ranking, trend, last 12 months, distance search, NDMI | `deploy/queries.sql` |
 | GeoServer layers and styles, published through the REST API | `deploy/geoserver/` |
 | QGIS project | `deploy/qgis/waldschaden_hessen.qgz` |
 | Short user guide for forestry staff (German) | [`docs/Anleitung_Forstamt.md`](docs/Anleitung_Forstamt.md) |
@@ -411,6 +430,7 @@ DR_DATA_DIR=/tmp/syn/data DR_OUTPUT_DIR=/tmp/syn/out python -m drought_radar.ana
 - DLR FCCL: Thonfeld, F. et al. (2026), *Int. J. Appl. Earth Obs. Geoinf.* 146, 105157;
   data DOI 10.15489/ef9wwc5sff75, CC BY 4.0
 - Copernicus Sentinel-1/-2 data, Copernicus Land Monitoring Service, ERA5-Land (C3S)
+- Monthly rainfall, regional averages: Deutscher Wetterdienst (DWD), Climate Data Center
 - VODCA v2: Zotta, R.-M. et al. (2024), *Earth Syst. Sci. Data* 16, 4573–4617;
   data DOI 10.48436/t74ty-tcx62, CC BY 4.0
 - Administrative boundaries: © GeoBasis-DE / BKG, dl-de/by-2-0

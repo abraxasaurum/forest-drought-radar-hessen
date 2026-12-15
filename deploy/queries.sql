@@ -33,3 +33,14 @@ SELECT name, round((ST_Distance(geom, ST_SetSRID(ST_MakePoint(477500, 5605000), 
 FROM forest.district
 WHERE ST_DWithin(geom, ST_SetSRID(ST_MakePoint(477500, 5605000), 25832), 25000)
 ORDER BY km;
+
+-- 6. Canopy moisture (NDMI) of intact forest: districts that were driest relative to the rest of
+--    Hessen in June-September of the latest year, with their canopy loss for comparison
+SELECT s.district, s.type, round(avg(n.ndmi_vs_hessen), 3) AS ndmi_vs_hessen, s.loss_pct_forest
+FROM forest.ndmi_monthly n
+JOIN forest.district_summary s USING (ags)
+WHERE extract(year FROM n.month) = (SELECT max(extract(year FROM month)) FROM forest.ndmi_monthly)
+  AND extract(month FROM n.month) >= 6
+GROUP BY s.district, s.type, s.loss_pct_forest
+ORDER BY ndmi_vs_hessen
+LIMIT 10;

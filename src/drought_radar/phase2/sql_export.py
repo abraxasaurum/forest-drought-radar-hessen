@@ -36,6 +36,13 @@ def main():
     lines.append("INSERT INTO forest.loss_monthly (ags, month, loss_ha) VALUES")
     vals = [f"({q(r.ags)}, '{r.month:%Y-%m-%d}', {r.loss_ha:.2f})" for r in loss.itertuples()]
     lines.append(",\n".join(vals) + ";")
+    ndmi = pd.read_csv(p2 / "ndmi_monthly.csv", dtype={"ags": str}, parse_dates=["month"])
+    num = lambda v: "NULL" if pd.isna(v) else f"{v:.4f}"
+    lines.append("INSERT INTO forest.ndmi_monthly "
+                 "(ags, month, ndmi_median, ndmi_anomaly, ndmi_vs_hessen, n_points) VALUES")
+    vals = [f"({q(r.ags)}, '{r.month:%Y-%m-%d}', {num(r.ndmi_median)}, {num(r.ndmi_anomaly)}, "
+            f"{num(r.ndmi_vs_hessen)}, {r.n_points})" for r in ndmi.itertuples()]
+    lines.append(",\n".join(vals) + ";")
     lines.append("INSERT INTO forest.data_period VALUES "
                  f"('FCCL', '{loss.month.min():%Y-%m-%d}', '{loss.month.max():%Y-%m-%d}');")
     lines.append("COMMIT;")

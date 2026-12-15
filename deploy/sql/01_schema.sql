@@ -24,12 +24,14 @@ CREATE TABLE forest.loss_monthly (
     PRIMARY KEY (ags, month)
 );
 
--- Optional: Sentinel-2 NDMI anomaly per district and month (openEO, see README).
+-- Sentinel-2 NDMI (canopy moisture) of intact forest, May-September 2017-2026, 40 points per district.
 CREATE TABLE forest.ndmi_monthly (
     ags        varchar(5) NOT NULL REFERENCES forest.district (ags),
     month      date       NOT NULL,
-    ndmi_mean  numeric(6,4),
-    ndmi_z     numeric(6,2),                     -- anomaly vs. the same month 2017-2019
+    ndmi_median     numeric(6,4),                -- NULL if fewer than 15 cloud-free points
+    ndmi_anomaly    numeric(6,4),                -- vs. the median of the same month, 2017-2026
+    ndmi_vs_hessen  numeric(6,4),                -- anomaly minus the median of all districts
+    n_points        integer NOT NULL,
     PRIMARY KEY (ags, month)
 );
 
